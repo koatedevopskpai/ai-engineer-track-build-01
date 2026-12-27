@@ -21,7 +21,7 @@ A reference build of an agentic RAG support assistant: `guard → triage → ret
 - G1 — Importing and testing the code requires no Ollama, no Postgres, no network.
 - G2 — Guardrails are enforced on every request before any LLM call.
 - G3 — Two-step human approval: `PENDING_APPROVAL` → `SENT` / `BLOCKED`; low confidence → `ESCALATE`.
-- G4 — Deterministic offline quality gate in CI; live RAGAS gate kept honest and manual.
+- G4 — Offline regression gate in CI (gate logic only; not a retrieval-quality measure); live RAGAS gate kept honest and manual.
 - G5 — Documentation and mock client environment demonstrate the workflow and its boundaries.
 
 **Non-goals for this release**
@@ -42,7 +42,7 @@ A reference build of an agentic RAG support assistant: `guard → triage → ret
 | FR-7 | Triage | Ticket classified L1 / L2 / L3 by the configured LLM; tier returned in the response | `agent/graph.py::triage`, `tests/test_mock_client.py` |
 | FR-8 | Confidence and routing | `qa` overlap heuristic (`min(1.0, overlap + 0.4)`); confidence < 0.70 → `ESCALATE`, ≥ 0.70 → `PENDING_APPROVAL` | `agent/graph.py::qa`, `route`, `tests/test_graph.py` |
 | FR-9 | Two-step HITL API | `POST /resolve {text}` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `POST /approve {case_id, approve}` → `SENT`/`BLOCKED`; unknown `case_id` → 404; decided or non-pending case → 409; no `input()` in server path | `agent/hitl.py`, `api/app.py`, `tests/test_hitl_api.py` |
-| FR-10 | Offline deterministic gate | Hash-based 384-dim embedder over the 30-case golden set: rank-1 hit rate ≥ 0.90 and grounding checks; runs on every push | `rag/offline.py`, `tests/test_offline_gate.py` |
+| FR-10 | Offline regression gate | Hash-based 384-dim embedder over the 30-case golden set (5 unique queries over 5 documents): rank-1 hit rate ≥ 0.90 and grounding checks; runs on every push. An offline regression check only, **not a retrieval-quality measure** | `rag/offline.py`, `tests/test_offline_gate.py` |
 | FR-11 | CI pipeline | `test` (ruff + pytest + coverage ≥ 80%), `integration` (pgvector service, real `CREATE EXTENSION` + cosine query), `docker` (build only); manual `ragas-gate.yml` for the live 0.90 gate | `.github/workflows/ci.yml`, `ragas-gate.yml` |
 | FR-12 | Mock client environment | 16 KB articles, 28 labelled tickets, triage rubric, knowledge-base gaps; offline demo reaches expected outcomes for every ticket | `mock_client/`, `tests/test_mock_client.py` |
 | FR-13 | Accurate docs and packaging | Requirements split (`requirements.txt`, `requirements-dev.txt`, `requirements-eval.txt`); compose publishes Postgres 5432 with consistent DSN and Ollama host wiring; README status table; `evals/prompt_ab.py` renamed so pytest does not collect it | repo root, `docs/`, `evidence/` |

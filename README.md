@@ -2,18 +2,18 @@
 
 [![CI](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml)
 
-A **reference build** of a production system for delivering client AI support agents: a LangGraph
+A **reference build of an AI support agent for client delivery, demonstrated on a synthetic client**: a LangGraph
 agent (triage → retrieve → draft → QA → human gate) grounded in the client's own knowledge base,
 with guardrails that run before the model, a two-step human approval API, cost logging, tests and CI.
 
-> **Start here — the hiring manager / client view:** [`docs/HIRING_MANAGER_VIEW.md`](docs/HIRING_MANAGER_VIEW.md)
-> — what the production system is, how the mocked client environment demonstrates it, and the discipline used to take a client use case to a finished product.
+> **Start here — the hiring manager / client view:** [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md)
+> — the delivery approach, how the mocked client environment demonstrates it, and the discipline used to take a client use case to a finished product.
 
 ## Documents
 
 | Document | Purpose |
 |---|---|
-| [`docs/HIRING_MANAGER_VIEW.md`](docs/HIRING_MANAGER_VIEW.md) | The shareable case study: production system, mock client demo, evidence |
+| [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md) | The shareable case study: delivery approach, mock client demo, evidence |
 | [`docs/BUSINESS_CASE.md`](docs/BUSINESS_CASE.md) | Client business case: functionality added and workflow fit |
 | [`docs/PRD.md`](docs/PRD.md) | Product requirements with acceptance criteria |
 | [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measured success criteria and current status |
@@ -69,13 +69,17 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
 
 ```bash
 python mock_client/run_demo.py          # 28 labelled tickets through the real graph + HITL code
-pytest --cov --cov-fail-under=80        # 46 tests + offline quality gate, ~96% coverage
+pytest --cov --cov-fail-under=80        # 46 tests + offline regression gate, ~96% coverage
 ruff check .
 ```
 
 The demo prints per-ticket `tier → gate status → final status`, retrieved articles and cost, using a
 scripted LLM and the hash-based retriever; `tests/test_mock_client.py` asserts every ticket reaches
 its expected outcome (17 `SENT`, 1 `BLOCKED`, 7 `ESCALATE`, 3 `BLOCKED_INJECTION`).
+
+**Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
+model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
+$0.17/1k tokens, not a provider bill.
 
 ## Status — what is verified
 
@@ -84,7 +88,7 @@ its expected outcome (17 `SENT`, 1 `BLOCKED`, 7 `ESCALATE`, 3 `BLOCKED_INJECTION
 | 46 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-27 |
 | Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-27 |
 | Lint clean | `ruff check .` | Verified locally 2026-12-27 |
-| Offline retrieval/grounding gate | `tests/test_offline_gate.py`: rank-1 hit rate 1.000 (30/30), grounded rate 1.000 (30/30) | Verified locally 2026-12-27 |
+| Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
 | Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | Added on `feat/tests-and-ci`; pending first run on push |
 | pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
 | Guardrails enforced | Injection blocked before LLM; PII redacted before LLM/retrieval; cost logged | Verified by `tests/test_graph.py`, `tests/test_hitl_api.py` |
@@ -143,8 +147,11 @@ All secrets load from `.env` (git-ignored); `env.example` documents every variab
 
 | Gate | Where | What it checks | Current result |
 |---|---|---|---|
-| **Offline deterministic gate** | `tests/test_offline_gate.py`, runs on every push | Rank-1 retrieval hit rate ≥ 0.90 and grounding checks on the 30-case golden set using a hash-based 384-dim embedder (no model download) | **Passing** — hit rate 1.000, grounded rate 1.000 |
+| **Offline regression gate** | `tests/test_offline_gate.py`, runs on every push | Gate logic and ground checks on the 30-case golden set — 5 unique queries over 5 documents, lexical hash embedder (no model download). **Not a retrieval-quality measure** | **Passing** — 30/30 synthetic cases |
 | **Live RAGAS gate** | `evals/evaluate.py`, manual `ragas-gate.yml` workflow | Faithfulness + answer relevance judged by a separate LLM over the golden set; exits non-zero below 0.90 | **Fails as measured** — faithfulness **0.756** (27 Aug 2026); see below |
+
+The offline gate is a regression guard for gate logic only; model and retrieval quality are measured
+by the live RAGAS evaluation, not by the 30/30 offline figure.
 
 Measured finding from the build log: with a separate judge LLM (deepseek-v4-flash via OpenCode Go),
 local `llama3.2` with the default prompt scored the best faithfulness (**0.756**) — higher than the
@@ -164,11 +171,11 @@ rag/              pipeline.py (pgvector + embedder), offline.py (hash embedder +
 guardrails/       security.py (redact, block_injection, CostLog)
 evals/            evaluate.py (live RAGAS gate), prompt_ab.py (A/B prompt script)
 mock_client/      synthetic client pack + run_demo.py + load_kb.py
-tests/            offline unit tests + deterministic quality gate + mock-client demo tests
+tests/            offline unit tests + offline regression gate + mock-client demo tests
 config.py         environment settings and LLM factory
 generator.py      deterministic golden-set/corpus generator (30 cases, 5 KB entries)
 .github/workflows ci.yml (3 jobs), ragas-gate.yml (manual live gate)
-docs/             business case, PRD, success criteria, hiring manager view
+docs/             business case, PRD, success criteria, case study
 evidence/         what CI proves vs what is manual
 ```
 

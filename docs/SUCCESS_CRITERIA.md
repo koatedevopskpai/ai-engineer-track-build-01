@@ -10,7 +10,7 @@ Status as of 2026-12-27 on branch `feat/tests-and-ci` (before first push / CI ru
 | 2 | Automated tests | 0 | ≥ 30 passing | `pytest -q` → 46 passed, 1 skipped | Met |
 | 3 | Coverage floor | not measured | ≥ 80% | `--cov-fail-under=80` → 96.31% | Met |
 | 4 | Tests run offline (no network, Ollama, Postgres) | not importable without them | 100% of unit suite | `test` CI job has no services | Met locally; pending first CI run |
-| 5 | Deterministic offline gate | none | Rank-1 hit rate ≥ 0.90; grounding checks pass | `tests/test_offline_gate.py` → 1.000 / 1.000 | Met |
+| 5 | Offline regression gate | none | Gate passes on every push — an offline regression check only (30 synthetic cases: 5 unique queries over 5 documents, lexical hash embedder); **not a retrieval-quality measure** | `tests/test_offline_gate.py` → 30/30 synthetic cases | Met |
 | 6 | CI jobs | 0 workflows | 3 green: `test`, `integration` (pgvector), `docker` | `.github/workflows/ci.yml` | Workflow committed; pending push/PR |
 | 7 | CI catches regressions | n/a | Breaking a guardrail or the 0.70 threshold turns CI red | Throwaway commit on PR | Pending push/PR |
 | 8 | Guardrails enforced | dead code | Injection blocked before LLM; PII redacted; cost logged and returned | `tests/test_guardrails.py`, `test_graph.py`, `test_hitl_api.py` | Met |
@@ -26,7 +26,7 @@ Status as of 2026-12-27 on branch `feat/tests-and-ci` (before first push / CI ru
 | 13 | AI replies sent without human approval | 0 (by design) | 0 always | Met by design + tests |
 | 14 | Injection attempts reaching the LLM | 0 / 3 blocked in mock client | 0 always | Met |
 | 15 | PII reaching LLM / retrieval / logs | 0 in tests | 0 always | Met |
-| 16 | Mock-client tickets reaching expected outcome | 28 / 28 | 28 / 28 | Met (`mock_client/run_demo.py`) |
+| 16 | Mock-client tickets reaching expected outcome | 28 / 28 | 28 / 28 | Met (`mock_client/run_demo.py`) — validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted |
 | 17 | Escalation rate, approved-without-edit rate, time to first response, handle time, cost per ticket | Not baselined (synthetic only) | Agreed with client during pilot | Open — needs a client pilot |
 
 ## C. Explicitly out of scope for this release

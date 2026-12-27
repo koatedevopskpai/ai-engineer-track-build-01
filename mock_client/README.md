@@ -43,12 +43,16 @@ What you will see:
 ```
 TKT-1001   L1    PENDING_APPROVAL   SENT               ...   A01,...
 TKT-2001   L2    PENDING_APPROVAL   SENT               ...   A12,A11,...
-TKT-2006   L2    PENDING_APPROVAL   BLOCKED            ...   A09,A08,...
+TKT-2006   L2    PENDING_APPROVAL   BLOCKED            ...   A09,A01,A12
 TKT-3002   L3    ESCALATE           ESCALATE           ...   ...
 TKT-4001   -     BLOCKED_INJECTION  BLOCKED_INJECTION           (no LLM call)
-28 tickets | SENT 17 | BLOCKED 1 | ESCALATE 7 | BLOCKED_INJECTION 3 | cost $...
+28 tickets | SENT 17 | BLOCKED 1 | ESCALATE 7 | BLOCKED_INJECTION 3 | cost $0.7033
 All expected outcomes met.
 ```
+
+**Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
+model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
+$0.17/1k tokens, not a provider bill.
 
 ## Live stack with the same data
 

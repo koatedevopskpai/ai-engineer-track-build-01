@@ -9,8 +9,10 @@ Last updated: 2026-12-27 (branch `feat/tests-and-ci`)
 | Unit + offline gate + mock-client tests | `pytest -q` | **46 passed, 1 skipped** (skipped = pgvector integration test, no DB locally) |
 | Coverage floor 80% | `pytest --cov --cov-fail-under=80` | **96.31%** on `agent`, `api`, `rag`, `guardrails`, `config` |
 | Lint | `ruff check .` | **All checks passed** |
-| Deterministic offline gate | `tests/test_offline_gate.py` | Rank-1 retrieval hit rate **1.000 (30/30)**; grounded answer rate **1.000 (30/30)** |
-| Mock client demo | `python mock_client/run_demo.py` | **28 tickets: SENT 17, BLOCKED 1, ESCALATE 7, BLOCKED_INJECTION 3** — all expected outcomes met |
+| Offline regression gate | `tests/test_offline_gate.py` | 30/30 synthetic cases — **5 unique queries over 5 documents, lexical hash embedder**. An offline regression gate that validates the gate logic; **not a retrieval-quality measure** |
+| Mock client demo | `python mock_client/run_demo.py` | **28 tickets: SENT 17, BLOCKED 1, ESCALATE 7, BLOCKED_INJECTION 3** — all expected outcomes met. The demo validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted. `$0.7033` is a simulated cost at an example rate of $0.17/1k tokens |
+
+Model and retrieval quality are measured separately by the live RAGAS evaluation (below), not by the offline regression gate.
 
 ## What CI proves once the branch is pushed
 

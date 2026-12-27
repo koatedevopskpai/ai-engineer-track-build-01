@@ -41,7 +41,7 @@ An API-first, agentic Retrieval-Augmented Generation (RAG) assistant for custome
 | **Prompt-injection blocking** | Detects manipulation phrases in the ticket and blocks them before any model call | Protects the assistant from hostile input |
 | **PII redaction** | Removes emails and card-like numbers before text reaches the model, retrieval or logs | Reduces data-protection exposure |
 | **Cost tracking** | Records tokens and cost per request and returns totals | Cost per ticket becomes a managed KPI |
-| **Quality gates** | Deterministic offline retrieval/grounding gate in CI; live RAGAS evaluation for faithfulness and answer relevance | Evidence that changes do not degrade accuracy |
+| **Quality gates** | Offline regression gate in CI (gate logic only; not a retrieval-quality measure); live RAGAS evaluation for faithfulness and answer relevance | Evidence that changes do not degrade accuracy |
 | **Integration API** | `POST /resolve`, `POST /approve`, `GET /health` | Drops into existing tooling without replacing the helpdesk |
 | **Model portability** | Provider and model selected by environment variable | Supports private on-prem or approved cloud models |
 
@@ -76,14 +76,21 @@ The webhook/connector integration layer sits between the helpdesk and the platfo
 
 Figures are **illustrative** and would be replaced with the client's baselines during discovery.
 
-| Assumption | Example value |
-|---|---|
-| Tickets per month | 4,000 |
-| Share eligible for a Tier-1 knowledge-base answer | 35% (1,400 tickets) |
-| Average handle time today | 8 minutes |
-| Time recovered if 70% of eligible tickets use an approved draft | ≈ 130 hours/month |
-| Draft-first saving (20%) on remaining tickets | ≈ 55 hours/month |
-| **Indicative capacity returned** | **≈ 185 hours/month (about 1.15 FTE)** |
+| Assumption | Example value | Used in |
+|---|---|---|
+| Tickets per month | 4,000 | all lines |
+| Share eligible for a Tier-1 knowledge-base answer | 35% → 1,400 tickets/month | 4,000 × 35% |
+| Average handle time today | 8 minutes | all lines |
+| Share of eligible tickets handled with an approved draft | 70% → 980 tickets/month | 1,400 × 70% |
+| Draft-first handle-time saving on tickets **not** handled with an approved draft | 20% | remaining tickets |
+| Productive hours per FTE per month | 160 | FTE equivalent |
+
+| Line | Formula | Result |
+|---|---|---|
+| Time recovered on tickets handled with an approved draft | 980 tickets × 8 min = 7,840 min ÷ 60 | **130.7 hours/month** |
+| Remaining tickets (not handled with an approved draft) | 4,000 − 980 | 3,020 tickets/month |
+| Draft-first saving on remaining tickets | 3,020 tickets × 8 min × 20% = 4,832 min ÷ 60 | **80.5 hours/month** |
+| **Indicative capacity returned** | 130.7 + 80.5 = 211.2 hours/month ÷ 160 hours per FTE | **≈ 211 hours/month (≈ 1.32 FTE)** |
 
 Qualitative gains: consistent answers across agents and shifts, faster first response, faster onboarding, controlled risk through human sign-off, audit-ready decisions, visible cost per ticket, and a private/on-prem model option for data-sensitive clients.
 
@@ -92,7 +99,7 @@ Qualitative gains: consistent answers across agents and shifts, faster first res
 | Measure | Current reference build | Target |
 |---|---|---|
 | Answer faithfulness (RAGAS) | **0.756** measured on the 30-case synthetic golden set | ≥ 0.90 before expanding scope |
-| Deterministic offline retrieval/grounding gate | rank-1 hit rate 1.000, grounded rate 1.000 on the synthetic golden set | Pass on every change |
+| Offline regression gate | 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — gate logic only; not a retrieval-quality measure | Pass on every change |
 | AI replies sent without human approval | 0 (by design) | 0 always |
 | Injection attempts reaching the LLM | 0 (3/3 blocked in the mock client) | 0 always |
 | PII reaching the LLM / retrieval / logs | 0 in tests | 0 always |
