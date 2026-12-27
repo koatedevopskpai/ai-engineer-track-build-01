@@ -2,7 +2,6 @@
 
 import re
 import time
-import os
 
 PII = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b|\b\d{4}-\d{4}-\d{4}\b")
 

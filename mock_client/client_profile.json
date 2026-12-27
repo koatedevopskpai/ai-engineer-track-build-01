@@ -1,0 +1,30 @@
+{
+  "client": "Example Cloud Ltd",
+  "notice": "Fictional demo client. All names, accounts, tickets and documents are synthetic.",
+  "product": "Example Cloud workspaces (B2B SaaS)",
+  "plans": ["Starter", "Pro", "Business"],
+  "support_tiers": {
+    "L1": "Single known answer in one knowledge-base article; low risk; no account changes.",
+    "L2": "Multi-step troubleshooting or policy interpretation; one or two articles; needs care.",
+    "L3": "Incident, SLA, legal, security, data loss or bespoke request, or no knowledge-base coverage; specialist mandatory."
+  },
+  "workflow": {
+    "ticket_channels": ["email", "chat", "portal"],
+    "helpdesk_is_system_of_record": true,
+    "routing": {
+      "confidence_threshold": 0.7,
+      "below_threshold": "ESCALATE",
+      "above_threshold": "PENDING_APPROVAL",
+      "always_escalate_tiers": ["L3"],
+      "human_decisions": ["SENT (approved)", "BLOCKED (rejected)"]
+    },
+    "llm_wiring": {
+      "default": "ollama",
+      "private_option": "self-hosted OpenAI-compatible endpoint",
+      "cloud_option": "OpenAI-compatible provider",
+      "offline_demo": "scripted fake LLM in mock_client/run_demo.py",
+      "llm_call_points": ["triage classification", "grounded draft generation"]
+    }
+  },
+  "sla": {"uptime_target_pct": 99.9, "target_plan": "Business"}
+}

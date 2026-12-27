@@ -1,0 +1,9 @@
+# Lightweight dev/test stack: no ML wheels, no database driver, no network needed.
+fastapi
+httpx
+pydantic
+langgraph
+langchain-core
+pytest
+pytest-cov
+ruff

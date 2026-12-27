@@ -1,15 +1,44 @@
+[project]
 name = "ai-customer-service-agent"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = [
-"fastapi[standard]",
-"uvicorn",
-"langgraph",
-"langchain-ollama",
-"langchain-openai",
-"psycopg2-binary",
-"pgvector",
-"sentence-transformers",
-"ragas",
-"pydantic",
+    "fastapi[standard]",
+    "uvicorn",
+    "langgraph",
+    "langchain-ollama",
+    "langchain-openai",
+    "psycopg2-binary",
+    "pgvector",
+    "sentence-transformers",
+    "pydantic",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "integration: tests that need a live pgvector database (skipped when unreachable)",
+]
+
+[tool.coverage.run]
+source = ["agent", "api", "rag", "guardrails", "config"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Live evaluation scripts add the project root to sys.path before importing project modules.
+"evals/*.py" = ["E402"]

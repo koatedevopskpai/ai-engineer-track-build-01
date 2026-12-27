@@ -4,10 +4,26 @@ services:
     ports: [ "8080:8080" ]
     environment:
       PGVECTOR_DSN: postgresql://ai:ai@postgres:5432/rag
+      MODEL_PROVIDER: ollama
+      OLLAMA_MODEL: llama3.2
+      # Ollama runs on the host (Docker Desktop / Linux host-gateway).
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on: [ postgres ]
   postgres:
     image: pgvector/pgvector:pg16
+    ports: [ "5432:5432" ]
     environment:
       POSTGRES_USER: ai
       POSTGRES_PASSWORD: ai
       POSTGRES_DB: rag
+
+# Host-side Ollama setup:
+#   1. Install Ollama and pull the models: ollama pull llama3.2 && ollama pull nomic-embed-text
+#   2. Keep Ollama listening on the host (default http://localhost:11434).
+#   3. Start the stack: docker compose up --build
+#      - API:      http://localhost:8080
+#      - pgvector: localhost:5432 (user ai / password ai / db rag)
+#   4. Ingest the corpus (after `python generator.py`):
+#      docker compose exec api python -c "from rag.pipeline import ingest; print(ingest('corpus.txt'))"
