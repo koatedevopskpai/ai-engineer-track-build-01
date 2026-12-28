@@ -24,7 +24,7 @@ Model and retrieval quality are measured separately by the live RAGAS evaluation
 | `integration` | `.github/workflows/ci.yml` | Real `pgvector/pgvector:pg16`: `CREATE EXTENSION vector`, vector insert and cosine (`<=>`) query |
 | `docker` | `.github/workflows/ci.yml` | `docker build` succeeds (smoke only, no push) |
 
-Status: **all three jobs passed on PR #1** for commit `021f9bc` — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (push run 52057029325 also green), 2026-12-27. Docs-only follow-up commits re-run the same workflow without changing the code.
+Status: **all three jobs passed on PR #1** for commit `021f9bc` — run [52057046158](https://github.com/koatedevopskpai/observable-support-agent/actions/runs/52057046158) (push run 52057029325 also green), 2026-12-27. Docs-only follow-up commits re-run the same workflow without changing the code.
 
 ## What is manual / not run in this build
 

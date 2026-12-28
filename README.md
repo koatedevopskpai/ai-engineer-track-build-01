@@ -1,6 +1,6 @@
-# AI Engineer Track — Build 01: Agentic RAG Support Platform
+# Observable Support Agent — Agentic RAG Support Platform
 
-[![CI](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml)
+[![CI](https://github.com/koatedevopskpai/observable-support-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/koatedevopskpai/observable-support-agent/actions/workflows/ci.yml)
 
 A **reference build of an AI support agent for client delivery, demonstrated on a synthetic client**: a LangGraph
 agent (triage → retrieve → draft → QA → human gate) grounded in the client's own knowledge base,
@@ -120,7 +120,7 @@ telemetry — see [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) for the g
 | Lint clean | `ruff check .` | Verified locally 2026-12-28 |
 | Metrics + Grafana dashboard | `/metrics` Prometheus exposition; 11-panel dashboard provisioned from `observability/`; demo verified locally with Docker (Prometheus target `up`, Grafana dashboard loaded, screenshot above) | Verified locally 2026-12-28 (scripted LLM, simulated cost) |
 | Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
-| Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (2026-12-27) |
+| Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/observable-support-agent/actions/runs/52057046158) (2026-12-27) |
 | pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
 | Guardrails enforced | Injection blocked before LLM; PII redacted before LLM/retrieval; cost logged | Verified by `tests/test_graph.py`, `tests/test_hitl_api.py` |
 | Two-step HITL API | `/resolve` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `/approve` → `SENT`/`BLOCKED`; unknown → 404 | Verified by `tests/test_hitl_api.py` |
@@ -225,7 +225,7 @@ evidence/         what CI proves vs what is manual
 | Build | Repo | Focus |
 |---|---|---|
 | Foundation | [`ai-engineer-track`](https://github.com/koatedevopskpai/ai-engineer-track) | Working vertical slice |
-| **Build 01** | **this repo** | **Agentic RAG support platform: guardrails, HITL, tests, CI, evals** |
+| **Support agent** | **[this repo](https://github.com/koatedevopskpai/observable-support-agent)** | **Agentic RAG support platform: guardrails, HITL, tests, CI, evals** |
 | Build 02 | [`ai-engineer-track-build-02`](https://github.com/koatedevopskpai/ai-engineer-track-build-02) | Agentic workflow (n8n) + cost/ROI |
 
 ## License
