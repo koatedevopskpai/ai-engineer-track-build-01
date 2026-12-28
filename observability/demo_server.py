@@ -20,7 +20,7 @@ if str(ROOT) not in sys.path:
 
 import api.app as api_module  # noqa: E402
 from agent.graph import PENDING_APPROVAL, build_graph  # noqa: E402
-from guardrails.security import redact  # noqa: E402
+from guardrails.security import redact_pii  # noqa: E402
 from mock_client.run_demo import UNGROUNDED_DRAFT, load_pack  # noqa: E402
 from rag.offline import InMemoryRetriever  # noqa: E402
 
@@ -57,7 +57,7 @@ def _build():
     lookup = {}
     for ticket in pack["tickets"]:
         expected = ticket["expected"]
-        lookup[redact(ticket["body"])] = {
+        lookup[redact_pii(ticket["body"])] = {
             "tier": expected["tier"],
             "path": expected["path"],
             "bodies": [bodies[aid] for aid in expected["articles"]],

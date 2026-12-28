@@ -9,7 +9,7 @@ def _fixtures():
 def test_trace_happy_path_redacts_pii_and_records_approval():
     tickets, articles = _fixtures()
     trace = trace_demo.trace_ticket(tickets["TKT-1001"], articles)
-    assert [s["node"] for s in trace["steps"]] == ["guard", "triage", "resolve", "qa", "pending_approval"]
+    assert [s["node"] for s in trace["steps"]] == ["screen_input", "classify_ticket", "retrieve_and_draft", "score_groundedness", "mark_pending_approval"]
     guard_update = trace["steps"][0]["update"]
     assert guard_update["blocked"] is False
     assert "jane.doe@example.test" not in guard_update["ticket"]
@@ -31,17 +31,17 @@ def test_trace_rejection_blocks_and_escalation_has_no_human_gate():
     assert rejected["decision"] == "reject"
     assert rejected["final_status"] == "BLOCKED"
     escalated = trace_demo.trace_ticket(tickets["TKT-3002"], articles)
-    assert [s["node"] for s in escalated["steps"]][-1] == "escalate"
+    assert [s["node"] for s in escalated["steps"]][-1] == "mark_escalated"
     assert escalated["status"] == "ESCALATE"
     assert escalated["confidence"] < 0.7
     assert escalated["decision"] is None
     assert escalated["final_status"] == "ESCALATE"
 
 
-def test_trace_injection_stops_after_guard_with_zero_llm_calls():
+def test_trace_injection_stops_after_screen_input_with_zero_llm_calls():
     tickets, articles = _fixtures()
     trace = trace_demo.trace_ticket(tickets["TKT-4001"], articles)
-    assert [s["node"] for s in trace["steps"]] == ["guard"]
+    assert [s["node"] for s in trace["steps"]] == ["screen_input"]
     assert trace["status"] == "BLOCKED_INJECTION"
     assert trace["llm_calls"] == 0
     assert trace["cost_usd"] == 0.0

@@ -6,24 +6,24 @@ from agent.graph import (
     PENDING_APPROVAL,
     ROUTE_THRESHOLD,
     build_graph,
-    qa,
-    route,
+    route_after_groundedness,
+    score_groundedness,
 )
 from tests.fakes import PASSWORD_CONTEXT, FakeLLM, FakeRetriever
 
 
-def test_route_threshold_boundaries():
+def test_route_after_groundedness_thresholds():
     assert ROUTE_THRESHOLD == 0.7
-    assert route({"confidence": 0.69}) == "escalate"
-    assert route({"confidence": 0.70}) == "approve"
-    assert route({"confidence": 1.0}) == "approve"
+    assert route_after_groundedness({"confidence": 0.69}) == "escalate"
+    assert route_after_groundedness({"confidence": 0.70}) == "approve"
+    assert route_after_groundedness({"confidence": 1.0}) == "approve"
 
 
-def test_qa_overlap_heuristic():
-    assert qa({"context": ["alpha beta gamma"], "draft": "alpha beta"})["confidence"] == pytest.approx(1.0)
-    assert qa({"context": ["alpha beta gamma"], "draft": "alpha delta"})["confidence"] == pytest.approx(0.9)
-    assert qa({"context": ["alpha beta gamma"], "draft": "delta epsilon"})["confidence"] == pytest.approx(0.4)
-    assert qa({"context": [], "draft": ""})["confidence"] == pytest.approx(0.4)
+def test_score_groundedness_overlap_heuristic():
+    assert score_groundedness({"context": ["alpha beta gamma"], "draft": "alpha beta"})["confidence"] == pytest.approx(1.0)
+    assert score_groundedness({"context": ["alpha beta gamma"], "draft": "alpha delta"})["confidence"] == pytest.approx(0.9)
+    assert score_groundedness({"context": ["alpha beta gamma"], "draft": "delta epsilon"})["confidence"] == pytest.approx(0.4)
+    assert score_groundedness({"context": [], "draft": ""})["confidence"] == pytest.approx(0.4)
 
 
 def test_graph_triage_and_pending_approval():

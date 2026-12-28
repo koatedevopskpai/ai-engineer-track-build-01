@@ -35,7 +35,7 @@ without real customer data, a helpdesk connection or an LLM provider.
 python mock_client/run_demo.py
 ```
 
-It runs every ticket through `guard → triage → resolve → qa → route`, then calls
+It runs every ticket through `screen_input → classify_ticket → retrieve_and_draft → score_groundedness → route_after_groundedness`, then calls
 the real `record_decision` for pending cases, prints the per-ticket table and
 exits non-zero if any ticket misses its expected outcome.
 
@@ -51,7 +51,7 @@ TKT-4001   -     BLOCKED_INJECTION  BLOCKED_INJECTION           (no LLM call)
 All expected outcomes met.
 ```
 
-**Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
+**Demo caveat:** the demo validates control flow (input screening, classification, retrieval, groundedness scoring, routing, approval, cost recording), not
 model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
 $0.17/1k tokens, not a provider bill.
 
@@ -64,8 +64,8 @@ python mock_client/trace_demo.py --ticket TKT-1001 --decision reject   # overrid
 python mock_client/trace_demo.py --write-doc docs/LANGGRAPH_TRACE.md   # regenerate the sample
 ```
 
-For each ticket it streams the graph's per-node state updates (`guard → triage → resolve → qa →
-route branch`), shows the checkpointed `thread_id`, then calls the real `record_decision` for
+For each ticket it streams the graph's per-node state updates (`screen_input → classify_ticket → retrieve_and_draft → score_groundedness →
+route_after_groundedness branch`), shows the checkpointed `thread_id`, then calls the real `record_decision` for
 `PENDING_APPROVAL` cases and shows the second-decision conflict. A committed sample is at
 [`../docs/LANGGRAPH_TRACE.md`](../docs/LANGGRAPH_TRACE.md). Same caveat as the demo: scripted LLM,
 simulated cost, control-flow validation only.

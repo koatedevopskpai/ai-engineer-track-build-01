@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from agent.graph import get_graph
 from agent.hitl import CaseNotFound, CaseNotPending, record_decision, run_with_approval
-from observability.metrics import observe_decision, observe_resolution, render_metrics
+from observability.metrics import record_approval_decision, record_resolution_metrics, render_metrics
 
 app = FastAPI(title="AI Customer Service Agent", version="0.3.0")
 
@@ -29,31 +29,31 @@ def get_agent_graph():
 
 
 @app.post("/resolve")
-def resolve(ticket: Ticket, graph=Depends(get_agent_graph)):
+def resolve_ticket(ticket: Ticket, graph=Depends(get_agent_graph)):
     started = time.perf_counter()
     result = run_with_approval(graph, ticket.text)
-    observe_resolution(result, time.perf_counter() - started)
+    record_resolution_metrics(result, time.perf_counter() - started)
     return result
 
 
 @app.post("/approve")
-def approve(decision: Approval, graph=Depends(get_agent_graph)):
+def approve_ticket(decision: Approval, graph=Depends(get_agent_graph)):
     try:
         result = record_decision(graph, decision.case_id, decision.approve)
     except CaseNotFound:
         raise HTTPException(status_code=404, detail="Unknown case_id")
     except CaseNotPending:
         raise HTTPException(status_code=409, detail="Case is not awaiting approval")
-    observe_decision(result["status"])
+    record_approval_decision(result["status"])
     return result
 
 
 @app.get("/health")
-def health():
+def health_check():
     return {"status": "ok"}
 
 
 @app.get("/metrics", include_in_schema=False)
-def metrics():
+def get_metrics():
     """Prometheus text exposition (product metrics only; see observability/metrics.py)."""
     return Response(content=render_metrics(), media_type=CONTENT_TYPE_LATEST)

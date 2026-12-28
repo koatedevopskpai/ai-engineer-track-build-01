@@ -14,10 +14,10 @@ The delivery approach is the product: a repeatable way to translate a client's w
 |---|---|---|
 | **1. Frame the use case** | Business case, target workflow, KPIs, boundaries | [`BUSINESS_CASE.md`](BUSINESS_CASE.md) — functionality added, before/after workflow, illustrative value, success measures |
 | **2. Specify** | PRD with functional requirements and acceptance criteria | [`PRD.md`](PRD.md) — users, goals, non-goals, FR-1…FR-12, interfaces |
-| **3. Design the architecture** | Explicit boundaries: deterministic control, model where it helps | `agent/graph.py` — LangGraph state machine; guardrails and QA are deterministic |
-| **4. Build the control spine** | Safety and human accountability are infrastructure, not prompting | Injection blocking + PII redaction before any LLM call; confidence gate; two-step human approval (`ESCALATE` / `PENDING_APPROVAL` → `SENT` / `BLOCKED`); per-request cost log |
+| **3. Design the architecture** | Explicit boundaries: deterministic control, model where it helps | `agent/graph.py` — LangGraph state machine; guardrails and groundedness scoring are deterministic |
+| **4. Build the control spine** | Safety and human accountability are infrastructure, not prompting | Injection blocking (`screen_input`) + PII redaction before any LLM call; grounding gate (`score_groundedness`); two-step human approval (`ESCALATE` / `PENDING_APPROVAL` → `SENT` / `BLOCKED`); per-request cost log |
 | **5. Ground in client data** | Answers only from the client's own knowledge base; gaps escalate | `rag/pipeline.py` + `mock_client/kb/` (16 articles, deliberate gaps) |
-| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 56 passing offline tests, 96.7% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
+| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 58 passing offline tests, 96.7% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
 | **7. Hand over and wire** | Config-driven model choice, API contract, Docker deployment, operational metrics | `MODEL_PROVIDER=ollama` (private) or `openai_compatible` (cloud/self-hosted); FastAPI; Docker Compose; `env.example`; Prometheus `/metrics` + provisioned Grafana dashboard (`observability/`) |
 
 ## What the client gets — and where it sits in their workflow
@@ -28,18 +28,17 @@ The Agentic RAG Support Platform sits between a client's ticket intake channels 
 Customer ticket ─► Helpdesk / intake (email, chat, portal)
                          │  webhook / connector → POST /resolve
                          ▼
-      [1] Guard       injection ─► BLOCKED_INJECTION (flagged, no LLM call)
+      [1] Screen input injection ─► BLOCKED_INJECTION (flagged, no LLM call)
                       PII redacted before anything else sees the text
                          ▼
-      [2] Triage      L1 / L2 / L3
-      [3] Retrieve    top-3 passages from the client's knowledge base (pgvector)
-      [4] Draft       answer constrained to retrieved context; cost recorded
-      [5] QA          grounding confidence scored (deterministic)
+      [2] Classify ticket  L1 / L2 / L3
+      [3] Retrieve + draft  top-3 passages from the client's knowledge base (pgvector); answer constrained to context; cost recorded
+      [4] Score groundedness  grounding confidence scored (deterministic)
                          ▼
-      [6] Route       confidence < 0.70 ─► ESCALATE (draft + context to specialist)
+      [5] Route       confidence < 0.70 ─► ESCALATE (draft + context to specialist)
                       confidence ≥ 0.70 ─► PENDING_APPROVAL (case_id)
                          ▼
-      [7] Human       agent reviews draft and sources → POST /approve
+      [6] Human       agent reviews draft and sources → POST /approve
                       approve ─► SENT        reject ─► BLOCKED
                          ▼
       Agent sends the reply in the existing tool; outcomes feed the knowledge base and the eval set
@@ -54,7 +53,7 @@ Customer ticket ─► Helpdesk / intake (email, chat, portal)
 - **16 knowledge-base articles** across accounts, billing, plans, developer/API and trust topics.
 - **Deliberate gaps** (SLA credit claims, region migration, security incident, DPA, SAML SSO, GDPR erasure, data loss) that must escalate, not be invented.
 - **28 labelled tickets**: 18 answerable (17 approved → `SENT`, 1 rejected → `BLOCKED`), 7 specialist escalations, 3 prompt-injection attempts blocked before any LLM call, 4 tickets containing PII to prove redaction.
-- **Scripted LLM + hash-based retriever** for the offline demo: the demo validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted.
+- **Scripted LLM + hash-based retriever** for the offline demo: the demo validates control flow (input screening, classification, retrieval, groundedness scoring, routing, approval, cost recording), not model behaviour; the LLM is scripted.
 
 Run it:
 
@@ -84,11 +83,11 @@ What each example proves:
 
 | Measure | Result |
 |---|---|
-| Offline tests | **56 passed**, 1 skipped (pgvector integration; runs in CI) |
+| Offline tests | **58 passed**, 1 skipped (pgvector integration; runs in CI) |
 | Coverage (agent, api, rag, guardrails, config, observability) | **96.74%**, floor 80% |
 | Lint (`ruff`) | clean |
 | CI jobs | **All 3 green on PR #1** — `test` (ruff + pytest + coverage), `integration` (real pgvector cosine query), `docker` build (run 52057046158) |
-| Mock client demo | 28/28 tickets reach expected outcomes — validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted |
+| Mock client demo | 28/28 tickets reach expected outcomes — validates control flow (input screening, classification, retrieval, groundedness scoring, routing, approval, cost recording), not model behaviour; the LLM is scripted |
 | Offline regression gate | 30/30 synthetic cases — 5 unique queries over 5 documents, lexical hash embedder. Validates the gate logic only; **not a retrieval-quality measure** |
 | Observability | API `/metrics` (6 Prometheus product metrics) + provisioned 11-panel Grafana dashboard, local free Docker demo (`observability/`, screenshot in README) — scripted LLM, simulated cost |
 

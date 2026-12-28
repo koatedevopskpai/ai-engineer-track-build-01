@@ -6,7 +6,7 @@
 
 The Agentic RAG Support Platform is an AI support assistant that turns a client's own knowledge base into accurate, source-grounded **draft replies**, triages every incoming ticket by complexity, escalates anything it is not confident about, and requires a **named human to approve every reply** before it is sent.
 
-It does not replace the client's helpdesk. It sits alongside it: ticket in → guard, triage, retrieve, draft, self-check, route → human review → reply out. The client gets faster first responses, shorter handling time and more consistent answers without handing customers to an unsupervised chatbot.
+It does not replace the client's helpdesk. It sits alongside it: ticket in → screen_input, classify_ticket, retrieve_and_draft, score_groundedness, route → human review → reply out. The client gets faster first responses, shorter handling time and more consistent answers without handing customers to an unsupervised chatbot.
 
 ## 2. The client problem
 
@@ -23,7 +23,7 @@ It does not replace the client's helpdesk. It sits alongside it: ticket in → g
 An API-first, agentic Retrieval-Augmented Generation (RAG) assistant for customer support:
 
 - **Knowledge grounding** — the client's knowledge base is indexed into a private vector store (PostgreSQL + pgvector); answers are drafted only from retrieved passages.
-- **Agent workflow (LangGraph)** — `guard → triage → resolve → QA → route`, with state checkpointed per case.
+- **Agent workflow (LangGraph)** — `screen_input → classify_ticket → retrieve_and_draft → score_groundedness → route_after_groundedness`, with state checkpointed per case.
 - **Human-in-the-loop by design** — AI drafts; a person approves, edits or blocks.
 - **Safety guardrails before the model** — prompt-injection blocking and PII redaction; per-request cost is logged.
 - **Portable models** — runs against a local/private LLM (Ollama) or an approved OpenAI-compatible provider via configuration, so data-residency needs can be met.
@@ -36,7 +36,7 @@ An API-first, agentic Retrieval-Augmented Generation (RAG) assistant for custome
 | **Ticket triage** | Classifies each ticket L1 / L2 / L3 | Routes work to the right queue and skill level |
 | **Grounded retrieval** | Pulls the most relevant knowledge-base passages for the ticket (pgvector cosine search) | Answers come from the client's own approved content |
 | **Context-locked drafting** | Drafts a reply instructed to use only the retrieved context; says it cannot answer when context is insufficient | Reduces hallucinated or off-policy answers |
-| **Confidence QA and auto-escalation** | Scores how well the draft is grounded; below 0.70 it goes to a specialist with context and draft attached | Uncertain cases never reach the customer unsupervised |
+| **Grounding check and auto-escalation** | Scores how well the draft is grounded; below 0.70 it goes to a specialist with context and draft attached | Uncertain cases never reach the customer unsupervised |
 | **Two-step human approval** | High-confidence drafts are queued as `PENDING_APPROVAL` with a case ID; an agent approves (`SENT`) or rejects (`BLOCKED`) | Human accountability for every outbound AI reply |
 | **Prompt-injection blocking** | Detects manipulation phrases in the ticket and blocks them before any model call | Protects the assistant from hostile input |
 | **PII redaction** | Removes emails and card-like numbers before text reaches the model, retrieval or logs | Reduces data-protection exposure |

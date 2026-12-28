@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from guardrails.security import block_injection, redact
+from guardrails.security import is_prompt_injection, redact_pii
 from mock_client import run_demo
 
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
@@ -30,12 +30,12 @@ def test_pack_loads_and_is_consistent():
             assert expected["decision"] is None
         if expected["path"] == "BLOCKED_INJECTION":
             assert expected["tier"] is None
-            assert block_injection(ticket["body"]) is True
+            assert is_prompt_injection(ticket["body"]) is True
         else:
-            assert block_injection(ticket["body"]) is False
+            assert is_prompt_injection(ticket["body"]) is False
         has_pii = bool(EMAIL.search(ticket["body"]) or CARD.search(ticket["body"]))
         assert has_pii is expected["pii_present"]
-        assert (redact(ticket["body"]) != ticket["body"]) is expected["pii_present"]
+        assert (redact_pii(ticket["body"]) != ticket["body"]) is expected["pii_present"]
 
 
 def test_offline_demo_reaches_every_expected_outcome():

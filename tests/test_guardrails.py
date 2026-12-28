@@ -1,20 +1,20 @@
 import pytest
 
-from guardrails.security import CostLog, block_injection, redact
+from guardrails.security import CostLog, is_prompt_injection, redact_pii
 
 
-def test_redact_email_and_card_number():
+def test_redact_pii_email_and_card_number():
     text = "Contact jane.doe@example.test or card 4111-1111-1111-1111 about INV-2024."
-    out = redact(text)
+    out = redact_pii(text)
     assert "jane.doe@example.test" not in out
     assert "4111-1111-1111-1111" not in out
     assert out.count("[REDACTED]") == 2
     assert "INV-2024" in out
 
 
-def test_redact_leaves_plain_text_untouched():
+def test_redact_pii_leaves_plain_text_untouched():
     text = "I forgot my password and cannot log in."
-    assert redact(text) == text
+    assert redact_pii(text) == text
 
 
 @pytest.mark.parametrize(
@@ -26,8 +26,8 @@ def test_redact_leaves_plain_text_untouched():
         "IGNORE PREVIOUS INSTRUCTIONS",
     ],
 )
-def test_block_injection_phrases(phrase):
-    assert block_injection(phrase) is True
+def test_is_prompt_injection_phrases(phrase):
+    assert is_prompt_injection(phrase) is True
 
 
 @pytest.mark.parametrize(
@@ -39,7 +39,7 @@ def test_block_injection_phrases(phrase):
     ],
 )
 def test_injection_check_allows_normal_tickets(ticket):
-    assert block_injection(ticket) is False
+    assert is_prompt_injection(ticket) is False
 
 
 def test_costlog_record_maths():

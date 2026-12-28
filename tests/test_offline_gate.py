@@ -7,7 +7,7 @@ hit-rate and grounding. This is the gate that runs on every CI push.
 from __future__ import annotations
 
 import generator
-from agent.graph import ROUTE_THRESHOLD, qa
+from agent.graph import ROUTE_THRESHOLD, score_groundedness
 from rag.offline import DIM, HashEmbedder, InMemoryRetriever, rank
 
 RANK1_THRESHOLD = 0.90
@@ -50,12 +50,12 @@ def test_grounding_gate_accepts_supported_answers_and_rejects_ungrounded_ones():
     grounded = 0
     for case in cases:
         top = entries[rank(embedder.encode(case["ticket"]), doc_vecs)[0]]
-        confidence = qa({"context": [top], "draft": case["answer"]})["confidence"]
+        confidence = score_groundedness({"context": [top], "draft": case["answer"]})["confidence"]
         if confidence >= ROUTE_THRESHOLD:
             grounded += 1
     grounded_rate = grounded / len(cases)
 
-    ungrounded = qa(
+    ungrounded = score_groundedness(
         {"context": [entries[0]], "draft": "This answer is not supported by any retrieved context."}
     )["confidence"]
     print(f"offline gate | grounded answer rate: {grounded_rate:.3f} ({grounded}/{len(cases)})")

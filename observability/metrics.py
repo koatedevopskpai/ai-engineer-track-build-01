@@ -30,7 +30,7 @@ APPROVALS = Counter(
 )
 GUARDRAIL_BLOCKS = Counter(
     "support_guardrail_blocks_total",
-    "Tickets stopped by the guard node before any LLM call.",
+    "Tickets stopped by the screen_input node before any LLM call.",
     ["reason"],
     registry=REGISTRY,
 )
@@ -47,8 +47,8 @@ GRAPH_SECONDS = Histogram(
 )
 
 
-def observe_resolution(result: dict, elapsed_seconds: float) -> None:
-    """Record the outcome of one /resolve call."""
+def record_resolution_metrics(result: dict, elapsed_seconds: float) -> None:
+    """Record the outcome of one /resolve request."""
     status = str(result.get("status", "UNKNOWN"))
     TICKETS.labels(status=status).inc()
     tier = result.get("tier")
@@ -62,8 +62,8 @@ def observe_resolution(result: dict, elapsed_seconds: float) -> None:
     GRAPH_SECONDS.observe(max(0.0, float(elapsed_seconds)))
 
 
-def observe_decision(status: str) -> None:
-    """Record one human decision (SENT or BLOCKED)."""
+def record_approval_decision(status: str) -> None:
+    """Record one human approval decision (SENT or BLOCKED)."""
     APPROVALS.labels(decision=status.lower()).inc()
 
 

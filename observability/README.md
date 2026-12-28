@@ -37,7 +37,7 @@ Stop with `docker compose -f observability/compose.yaml down` (add `-v` to erase
 | `support_tickets_total` | counter | `status` | `/resolve` outcomes: `PENDING_APPROVAL`, `ESCALATE`, `BLOCKED_INJECTION` |
 | `support_ticket_tiers_total` | counter | `tier` | Triage classifications (`L1`, `L2`, `L3`) |
 | `support_approval_decisions_total` | counter | `decision` | Human decisions from `/approve` (`sent`, `blocked`) |
-| `support_guardrail_blocks_total` | counter | `reason` | Tickets stopped by the guard node (`prompt_injection`) |
+| `support_guardrail_blocks_total` | counter | `reason` | Tickets stopped by the `screen_input` node (`prompt_injection`) |
 | `support_llm_cost_usd_total` | counter | — | Simulated LLM cost accrued at the example rate ($0.17/1k tokens) |
 | `support_ticket_processing_seconds` | histogram | — | Wall-clock time to run the graph for one `/resolve` request |
 
@@ -58,5 +58,5 @@ the scrape config is `observability/prometheus/prometheus.yml`.
 
 - **Local demo only.** The compose file enables Grafana anonymous viewer and default admin credentials; do not expose it publicly.
 - **Scripted LLM, simulated cost.** The demo validates control flow and instrumentation, not model quality; cost is calculated from token counts at the example rate.
-- **Metrics, not LLM traces.** This is Prometheus/Grafana operational telemetry. LLM-trace telemetry (LangSmith/Langfuse/OTel spans across `guard → triage → resolve → qa`) is a separate optional step; `docs/LANGGRAPH_TRACE.md` shows the graph-level trace today.
+- **Metrics, not LLM traces.** This is Prometheus/Grafana operational telemetry. LLM-trace telemetry (LangSmith/Langfuse/OTel spans across `screen_input → classify_ticket → retrieve_and_draft → score_groundedness`) is a separate optional step; `docs/LANGGRAPH_TRACE.md` shows the graph-level trace today.
 - Images are pinned: `prom/prometheus:v2.55.1`, `grafana/grafana:11.4.0`.

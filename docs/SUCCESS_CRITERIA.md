@@ -7,7 +7,7 @@ Status as of 2026-12-28 on branch `feat/tests-and-ci` (PR #1 open; CI green on c
 | # | Criterion | Baseline | Target | Evidence | Status |
 |---|---|---|---|---|---|
 | 1 | Every README claim resolves to code, a test or a dated measured number | 8 gaps | 0 | README + `evidence/README.md` claim map | Met |
-| 2 | Automated tests | 0 | ≥ 30 passing | `pytest -q` → 56 passed, 1 skipped | Met |
+| 2 | Automated tests | 0 | ≥ 30 passing | `pytest -q` → 58 passed, 1 skipped | Met |
 | 3 | Coverage floor | not measured | ≥ 80% | `--cov-fail-under=80` → 96.74% | Met |
 | 4 | Tests run offline (no network, Ollama, Postgres) | not importable without them | 100% of unit suite | `test` CI job has no services | Met — `test` job passed on PR #1 (run 52057046158) |
 | 5 | Offline regression gate | none | Gate passes on every push — an offline regression check only (30 synthetic cases: 5 unique queries over 5 documents, lexical hash embedder); **not a retrieval-quality measure** | `tests/test_offline_gate.py` → 30/30 synthetic cases | Met |
@@ -26,7 +26,7 @@ Status as of 2026-12-28 on branch `feat/tests-and-ci` (PR #1 open; CI green on c
 | 13 | AI replies sent without human approval | 0 (by design) | 0 always | Met by design + tests |
 | 14 | Injection attempts reaching the LLM | 0 / 3 blocked in mock client | 0 always | Met |
 | 15 | PII reaching LLM / retrieval / logs | 0 in tests | 0 always | Met |
-| 16 | Mock-client tickets reaching expected outcome | 28 / 28 | 28 / 28 | Met (`mock_client/run_demo.py`) — validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted |
+| 16 | Mock-client tickets reaching expected outcome | 28 / 28 | 28 / 28 | Met (`mock_client/run_demo.py`) — validates control flow (input screening, classification, retrieval, groundedness scoring, routing, approval, cost recording), not model behaviour; the LLM is scripted |
 | 17 | Escalation rate, approved-without-edit rate, time to first response, handle time, cost per ticket | Not baselined (synthetic only) | Agreed with client during pilot | Open — needs a client pilot |
 | 18 | Operational observability | None | Prometheus `/metrics` (6 product metrics) + provisioned 11-panel Grafana dashboard, local free Docker demo | Met — verified locally 2026-12-28 (Docker; scripted LLM, simulated cost; `observability/`, `docs/images/grafana-dashboard.png`) |
 

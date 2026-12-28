@@ -3,7 +3,7 @@
 [![CI](https://github.com/koatedevopskpai/observable-support-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/koatedevopskpai/observable-support-agent/actions/workflows/ci.yml)
 
 A **reference build of an AI support agent for client delivery, demonstrated on a synthetic client**: a LangGraph
-agent (triage → retrieve → draft → QA → human gate) grounded in the client's own knowledge base,
+agent (screen input → classify ticket → retrieve and draft → score groundedness → human gate) grounded in the client's own knowledge base,
 with guardrails that run before the model, a two-step human approval API, cost logging, tests and CI.
 
 > **Start here — the hiring manager / client view:** [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md)
@@ -26,11 +26,11 @@ with guardrails that run before the model, a two-step human approval API, cost l
 
 A support ticket flows through a LangGraph state machine with a human decision gate:
 
-1. **Guard** — prompt-injection phrases are blocked before any LLM call; PII (emails, card-like numbers) is redacted before text reaches the LLM, retrieval or logs.
-2. **Triage** — classifies the ticket L1 / L2 / L3.
-3. **Resolve** — retrieves grounded context from pgvector and drafts an answer from the knowledge base only.
-4. **QA** — scores grounding confidence with a deterministic overlap heuristic.
-5. **Route** — confidence < 0.70 → `ESCALATE` with full context; otherwise `PENDING_APPROVAL`.
+1. **Screen input (`screen_input`)** — prompt-injection phrases are blocked before any LLM call; PII (emails, card-like numbers) is redacted with `redact_pii` before text reaches the LLM, retrieval or logs.
+2. **Classify ticket (`classify_ticket`)** — classifies the ticket L1 / L2 / L3.
+3. **Retrieve and draft (`retrieve_and_draft`)** — retrieves grounded context from pgvector and drafts an answer from the knowledge base only.
+4. **Score groundedness (`score_groundedness`)** — scores grounding confidence with a deterministic overlap heuristic.
+5. **Route (`route_after_groundedness`)** — confidence < 0.70 → `ESCALATE` with full context; otherwise `PENDING_APPROVAL`.
 6. **Human decision** — `POST /approve {case_id, approve}` records `SENT` or `BLOCKED`. Nothing is auto-sent.
 
 Cost is recorded per LLM call and returned per request (`cost_usd`).
@@ -44,15 +44,15 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
   +-------------------------------------------------------------------+
                  |                                        ^
                  v                                        |
-  guard --blocked--> BLOCKED_INJECTION                  |
-    | (redact PII)                                       |
-    v                                                    |
-  triage --> resolve (RAG: pgvector) --> qa --> route    |
-                                              |          |
-                            confidence < 0.70 |--> ESCALATE
-                            confidence >= 0.70 --> PENDING_APPROVAL --+
-                                                          |
-                                     approve -> SENT / reject -> BLOCKED
+  screen_input --blocked--> BLOCKED_INJECTION             |
+    | (redact_pii)                                        |
+    v                                                     |
+  classify_ticket --> retrieve_and_draft --> score_groundedness
+                                                   |        |
+                            confidence < 0.70 |--> mark_escalated
+                            confidence >= 0.70 |--> mark_pending_approval --+
+                                                                             |
+                                      approve -> SENT / reject -> BLOCKED <--+
 ```
 
 | Layer | Location | Role |
@@ -62,7 +62,7 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
 | HITL approval | `agent/hitl.py` | `run_with_approval` (no blocking input) and `record_decision` |
 | RAG pipeline | `rag/pipeline.py` | Lazy embedder/DB imports; `ingest`, `retrieve` with injectable fakes |
 | Offline retrieval | `rag/offline.py` | Hash-based 384-dim embedder + in-memory retriever for the CI gate and demo |
-| Guardrails | `guardrails/security.py` | `redact`, `block_injection`, `CostLog` — wired into the graph |
+| Guardrails | `guardrails/security.py` | `redact_pii`, `is_prompt_injection`, `CostLog` — wired into the graph |
 | API | `api/app.py` | `POST /resolve`, `POST /approve`, `GET /health` |
 | Evals | `evals/` | Live RAGAS faithfulness + answer relevance (manual workflow); prompt A/B script |
 | Mock client | `mock_client/` | Synthetic client pack + offline end-to-end demo |
@@ -72,7 +72,7 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
 ```bash
 python mock_client/run_demo.py          # 28 labelled tickets through the real graph + HITL code
 python mock_client/trace_demo.py        # LangGraph topology + node-by-node trace (offline)
-pytest --cov --cov-fail-under=80        # 56 tests + offline regression gate, ~97% coverage
+pytest --cov --cov-fail-under=80        # 58 tests + offline regression gate, ~97% coverage
 ruff check .
 ```
 
@@ -80,7 +80,7 @@ The demo prints per-ticket `tier → gate status → final status`, retrieved ar
 scripted LLM and the hash-based retriever; `tests/test_mock_client.py` asserts every ticket reaches
 its expected outcome (17 `SENT`, 1 `BLOCKED`, 7 `ESCALATE`, 3 `BLOCKED_INJECTION`).
 
-**Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
+**Demo caveat:** the demo validates control flow (input screening, classification, retrieval, groundedness scoring, routing, approval, cost recording), not
 model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
 $0.17/1k tokens, not a provider bill.
 
@@ -115,7 +115,7 @@ telemetry — see [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) for the g
 
 | Claim | Evidence | Status |
 |---|---|---|
-| 56 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-28 |
+| 58 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-28 |
 | Coverage ≥ 80% | 96.74% on `agent`, `api`, `rag`, `guardrails`, `config`, `observability` | Verified locally 2026-12-28 |
 | Lint clean | `ruff check .` | Verified locally 2026-12-28 |
 | Metrics + Grafana dashboard | `/metrics` Prometheus exposition; 11-panel dashboard provisioned from `observability/`; demo verified locally with Docker (Prometheus target `up`, Grafana dashboard loaded, screenshot above) | Verified locally 2026-12-28 (scripted LLM, simulated cost) |
@@ -199,7 +199,7 @@ Dependencies: the core stack is in `requirements.txt`; the live evaluation extra
 agent/            graph.py (LangGraph), hitl.py (two-step human decision)
 api/              app.py (FastAPI: /resolve, /approve, /health)
 rag/              pipeline.py (pgvector + embedder), offline.py (hash embedder + in-memory retriever)
-guardrails/       security.py (redact, block_injection, CostLog)
+guardrails/       security.py (redact_pii, is_prompt_injection, CostLog)
 evals/            evaluate.py (live RAGAS gate), prompt_ab.py (A/B prompt script)
 observability/    Prometheus metrics, Grafana dashboard + provisioning, offline demo API/traffic
 mock_client/      synthetic client pack + run_demo.py + trace_demo.py + load_kb.py

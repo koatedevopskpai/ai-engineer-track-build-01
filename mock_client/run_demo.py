@@ -1,7 +1,7 @@
 """Offline demonstration of the full support-agent workflow on the mock client.
 
 For every ticket in ``tickets/tickets.jsonl`` this script runs the real graph
-(guard -> triage -> retrieve -> draft -> QA -> route) and the real HITL functions
+(screen_input -> classify_ticket -> retrieve_and_draft -> score_groundedness -> route_after_groundedness) and the real HITL functions
 using a scripted LLM and the hash-based in-memory retriever, then records a human
 decision for pending cases. No network, Ollama or Postgres is needed.
 

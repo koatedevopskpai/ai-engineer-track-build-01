@@ -4,7 +4,7 @@ Version 0.2 (reference build) · Status: implemented and verified by tests/CI on
 
 ## 1. Summary
 
-A reference build of an agentic RAG support assistant: `guard → triage → retrieve → draft → QA → route → human decision`. This release makes the agent safe by default, testable without infrastructure, observable per request, and verifiable in CI, demonstrated end to end on a synthetic client environment.
+A reference build of an agentic RAG support assistant: `screen_input → classify_ticket → retrieve_and_draft → score_groundedness → route_after_groundedness → human decision`. This release makes the agent safe by default, testable without infrastructure, observable per request, and verifiable in CI, demonstrated end to end on a synthetic client environment.
 
 ## 2. Users
 
@@ -36,11 +36,11 @@ A reference build of an agentic RAG support assistant: `guard → triage → ret
 | FR-1 | Environment-driven configuration | `MODEL_PROVIDER`, `OLLAMA_MODEL`, `OLLAMA_BASE_URL`, `PGVECTOR_DSN`, `LLM_*` read in `config.py`; no hardcoded model in graph code | `config.py`, `tests/test_config.py` |
 | FR-2 | Lazy, injectable RAG pipeline | Importing `rag.pipeline` does no I/O; `retrieve(query, k, embed, conn_factory)` and `ingest(path, embed, conn_factory)` accept fakes; connections always closed | `rag/pipeline.py`, `tests/test_pipeline.py` |
 | FR-3 | Graph built on demand | `build_graph(llm, retriever, cost_log, model_name, checkpointer)`; `get_graph()` is lazy; no LLM is constructed at import | `agent/graph.py`, `tests/test_graph.py` |
-| FR-4 | Prompt-injection blocking | Ticket with an injection phrase returns `BLOCKED_INJECTION`; LLM calls = 0; retrieval calls = 0; `cost_usd` = 0 | `agent/graph.py::guard`, `tests/test_graph.py`, `tests/test_hitl_api.py` |
-| FR-5 | PII redaction | Emails and hyphenated card-like numbers replaced with `[REDACTED]` before LLM, retrieval and response | `agent/graph.py::guard`, `tests/test_guardrails.py`, `tests/test_hitl_api.py` |
+| FR-4 | Prompt-injection blocking | Ticket with an injection phrase returns `BLOCKED_INJECTION`; LLM calls = 0; retrieval calls = 0; `cost_usd` = 0 | `agent/graph.py::screen_input`, `tests/test_graph.py`, `tests/test_hitl_api.py` |
+| FR-5 | PII redaction | Emails and hyphenated card-like numbers replaced with `[REDACTED]` before LLM, retrieval and response | `agent/graph.py::screen_input`, `tests/test_guardrails.py`, `tests/test_hitl_api.py` |
 | FR-6 | Cost logging | Every LLM call recorded via `CostLog.record()`; per-request `cost_usd` returned | `agent/graph.py::_record`, `tests/test_guardrails.py`, `tests/test_graph.py` |
-| FR-7 | Triage | Ticket classified L1 / L2 / L3 by the configured LLM; tier returned in the response | `agent/graph.py::triage`, `tests/test_mock_client.py` |
-| FR-8 | Confidence and routing | `qa` overlap heuristic (`min(1.0, overlap + 0.4)`); confidence < 0.70 → `ESCALATE`, ≥ 0.70 → `PENDING_APPROVAL` | `agent/graph.py::qa`, `route`, `tests/test_graph.py` |
+| FR-7 | Triage | Ticket classified L1 / L2 / L3 by the configured LLM; tier returned in the response | `agent/graph.py::classify_ticket`, `tests/test_mock_client.py` |
+| FR-8 | Confidence and routing | `score_groundedness` overlap heuristic (`min(1.0, overlap + 0.4)`); confidence < 0.70 → `ESCALATE`, ≥ 0.70 → `PENDING_APPROVAL` | `agent/graph.py::score_groundedness`, `route_after_groundedness`, `tests/test_graph.py` |
 | FR-9 | Two-step HITL API | `POST /resolve {text}` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `POST /approve {case_id, approve}` → `SENT`/`BLOCKED`; unknown `case_id` → 404; decided or non-pending case → 409; no `input()` in server path | `agent/hitl.py`, `api/app.py`, `tests/test_hitl_api.py` |
 | FR-10 | Offline regression gate | Hash-based 384-dim embedder over the 30-case golden set (5 unique queries over 5 documents): rank-1 hit rate ≥ 0.90 and grounding checks; runs on every push. An offline regression check only, **not a retrieval-quality measure** | `rag/offline.py`, `tests/test_offline_gate.py` |
 | FR-11 | CI pipeline | `test` (ruff + pytest + coverage ≥ 80%), `integration` (pgvector service, real `CREATE EXTENSION` + cosine query), `docker` (build only); manual `ragas-gate.yml` for the live 0.90 gate | `.github/workflows/ci.yml`, `ragas-gate.yml` |
@@ -54,7 +54,7 @@ A reference build of an agentic RAG support assistant: `guard → triage → ret
 - Tests are deterministic and offline; no network, Ollama or Postgres in the unit suite.
 - `ruff check .` clean; coverage floor 80% (currently 96.31%).
 - No secrets in the repo; `env.example` ships empty keys.
-- Behaviour preserved for triage, resolve, QA and the 0.70 threshold.
+- Behaviour preserved for classification, retrieval/drafting, groundedness scoring and the 0.70 threshold.
 
 ## 6. Interfaces
 

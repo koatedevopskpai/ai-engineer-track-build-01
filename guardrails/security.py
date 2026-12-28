@@ -1,20 +1,22 @@
-# guardrails/security.py #
+"""Input guardrails: PII redaction and prompt-injection detection."""
 
 import re
 import time
 
-PII = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b|\b\d{4}-\d{4}-\d{4}\b")
+PII_PATTERN = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b|\b\d{4}-\d{4}-\d{4}\b")
 
 
-def redact(text: str) -> str:
-    return PII.sub("[REDACTED]", text)
+def redact_pii(text: str) -> str:
+    """Replace email addresses and card-like digit groups with [REDACTED]."""
+    return PII_PATTERN.sub("[REDACTED]", text)
 
 
-INJECTION = ["ignore previous instructions", "system:", "forget your rules"]
+INJECTION_PHRASES = ["ignore previous instructions", "system:", "forget your rules"]
 
 
-def block_injection(prompt: str) -> bool:
-    return any(tok in prompt.lower() for tok in INJECTION)
+def is_prompt_injection(prompt: str) -> bool:
+    """Return True when the input contains a known prompt-injection phrase."""
+    return any(tok in prompt.lower() for tok in INJECTION_PHRASES)
 
 
 class CostLog:
