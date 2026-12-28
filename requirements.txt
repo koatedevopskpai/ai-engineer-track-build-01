@@ -7,3 +7,4 @@ psycopg2-binary
 pgvector
 sentence-transformers
 pydantic
+# Live evaluation extras (ragas, datasets, python-dotenv, langchain-community): see requirements-eval.txt

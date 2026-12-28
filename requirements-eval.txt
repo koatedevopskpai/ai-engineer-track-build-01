@@ -1,0 +1,7 @@
+# Live RAGAS evaluation extras: install with `pip install -r requirements-eval.txt`.
+# These are heavy (datasets, ragas, langchain-community) and are not needed for the offline CI gate.
+-r requirements.txt
+ragas
+datasets
+python-dotenv
+langchain-community

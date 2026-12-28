@@ -1,152 +1,201 @@
-# AI Engineer Track — Build 01 · Production-Style Agent Platform
+# AI Engineer Track — Build 01: Agentic RAG Support Platform
 
-A production-hardened customer-service agent: **agent orchestration, RAG, guardrails, evals, and
-human-in-the-loop approval** — packaged for Docker with CI-ready structure.
+[![CI](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/workflows/ci.yml)
 
-This is the **flagship build** of the portfolio: it takes the working vertical slice from
-[`ai-engineer-track`](https://github.com/koatedevopskpai/ai-engineer-track) and adds the layers a
-real system needs before it touches production — **safety, verification, and cost awareness.**
+A **reference build of an AI support agent for client delivery, demonstrated on a synthetic client**: a LangGraph
+agent (triage → retrieve → draft → QA → human gate) grounded in the client's own knowledge base,
+with guardrails that run before the model, a two-step human approval API, cost logging, tests and CI.
 
----
+> **Start here — the hiring manager / client view:** [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md)
+> — the delivery approach, how the mocked client environment demonstrates it, and the discipline used to take a client use case to a finished product.
+
+## Documents
+
+| Document | Purpose |
+|---|---|
+| [`docs/CASE_STUDY.md`](docs/CASE_STUDY.md) | The shareable case study: delivery approach, mock client demo, evidence |
+| [`docs/BUSINESS_CASE.md`](docs/BUSINESS_CASE.md) | Client business case: functionality added and workflow fit |
+| [`docs/PRD.md`](docs/PRD.md) | Product requirements with acceptance criteria |
+| [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measured success criteria and current status |
+| [`mock_client/README.md`](mock_client/README.md) | Synthetic client environment: 16 KB articles, 28 labelled tickets, offline demo |
+| [`evidence/README.md`](evidence/README.md) | What CI proves, what is measured, what remains manual |
 
 ## What it does
 
-A support ticket flows through a LangGraph agent with a **human decision gate**:
+A support ticket flows through a LangGraph state machine with a human decision gate:
 
-1. **Triage** — classifies the ticket L1 / L2 / L3.
-2. **Resolve** — retrieves grounded context (pgvector) and drafts an answer from the knowledge base.
-3. **QA** — scores grounding confidence.
-4. **HITL gate** — confident answers require explicit human **approval**; low-confidence answers
-   are **escalated with full context** (never auto-sent).
+1. **Guard** — prompt-injection phrases are blocked before any LLM call; PII (emails, card-like numbers) is redacted before text reaches the LLM, retrieval or logs.
+2. **Triage** — classifies the ticket L1 / L2 / L3.
+3. **Resolve** — retrieves grounded context from pgvector and drafts an answer from the knowledge base only.
+4. **QA** — scores grounding confidence with a deterministic overlap heuristic.
+5. **Route** — confidence < 0.70 → `ESCALATE` with full context; otherwise `PENDING_APPROVAL`.
+6. **Human decision** — `POST /approve {case_id, approve}` records `SENT` or `BLOCKED`. Nothing is auto-sent.
 
-Security and evaluation run alongside: **PII redaction, prompt-injection blocking, cost logging,
-and RAGAS-based faithfulness evals** with an LLM judge.
-
----
-
-## Architecture
+Cost is recorded per LLM call and returned per request (`cost_usd`).
 
 ```
-              ┌────────────────────────────────────────────────────────┐
-              │                    FastAPI (api/app.py)                │
-              │                        /resolve  /health               │
-              └───────────────────────────┬────────────────────────────┘
-                                          ▼
-  ┌─────────────┐   ┌────────────────┐   ┌────────────────┐   ┌──────────────────┐
-  │   Triage    │──▶│  Resolve (RAG) │──▶│  QA (grounding)│──▶│  HITL gate       │
-  └─────────────┘   └────────────────┘   └────────────────┘   └──────────────────┘
-                        │  pgvector                                 │  approve / escalate
-                        ▼                                          ▼
-                guardrails/security.py                      context + draft handed to human
+            POST /resolve                        POST /approve {case_id, approve}
+                 |                                        |
+                 v                                        v
+  +-------------------------------------------------------------------+
+  |                         FastAPI (api/app.py)                      |
+  +-------------------------------------------------------------------+
+                 |                                        ^
+                 v                                        |
+  guard --blocked--> BLOCKED_INJECTION                  |
+    | (redact PII)                                       |
+    v                                                    |
+  triage --> resolve (RAG: pgvector) --> qa --> route    |
+                                              |          |
+                            confidence < 0.70 |--> ESCALATE
+                            confidence >= 0.70 --> PENDING_APPROVAL --+
+                                                          |
+                                     approve -> SENT / reject -> BLOCKED
 ```
 
 | Layer | Location | Role |
 |---|---|---|
-| **Agent graph** | `agent/graph.py` | LangGraph state machine with `MemorySaver` checkpointer |
-| **HITL approval** | `agent/hitl.py` | Human decision gate — approve / block / escalate |
-| **RAG pipeline** | `rag/pipeline.py` | Chunk, embed, retrieve (pgvector cosine) |
-| **API** | `api/app.py` | FastAPI `/resolve` endpoint + health |
-| **Guardrails** | `guardrails/security.py` | PII redaction, injection blocking, cost logging |
-| **Evals** | `evals/` | RAGAS faithfulness + answer relevance; prompt A/B comparison |
-| **Deployment** | `Dockerfile`, `docker-compose.yml` | Containerised API + pgvector |
+| Config | `config.py` | Environment-driven settings and LLM factory (`MODEL_PROVIDER`, `OLLAMA_MODEL`) |
+| Agent graph | `agent/graph.py` | LangGraph state machine; injectable LLM + retriever; `MemorySaver` checkpointer |
+| HITL approval | `agent/hitl.py` | `run_with_approval` (no blocking input) and `record_decision` |
+| RAG pipeline | `rag/pipeline.py` | Lazy embedder/DB imports; `ingest`, `retrieve` with injectable fakes |
+| Offline retrieval | `rag/offline.py` | Hash-based 384-dim embedder + in-memory retriever for the CI gate and demo |
+| Guardrails | `guardrails/security.py` | `redact`, `block_injection`, `CostLog` — wired into the graph |
+| API | `api/app.py` | `POST /resolve`, `POST /approve`, `GET /health` |
+| Evals | `evals/` | Live RAGAS faithfulness + answer relevance (manual workflow); prompt A/B script |
+| Mock client | `mock_client/` | Synthetic client pack + offline end-to-end demo |
 
----
-
-## The eval layer (measured, not guessed)
-
-`evals/evaluate.py` runs RAGAS metrics (faithfulness, answer relevancy) over a golden set, using a
-separate **judge LLM** so scoring isn't self-graded.
-
-Key measured finding (from the build log):
-
-> **Model choice ≠ grounding quality.** Local `llama3.2` with default prompt achieved the best
-> faithfulness (0.756) — *higher* than the larger cloud model under a strict prompt (0.644).
-> Conclusion: keep generation local and spend the budget on retrieval/prompt quality instead.
-
-This is the kind of decision the rest of the pipeline is built around: **local-first generation,
-cloud judge, deterministic guardrails.**
-
----
-
-## Quick start
-
-### Prerequisites
-- Python 3.12+ · [Ollama](https://ollama.com) with `llama3.2` pulled
-- Optional: OpenAI-compatible API key for the judge LLM
-
-### 1. Start the stack
+## Try it in 3 minutes (offline, no Ollama or Postgres needed)
 
 ```bash
-docker compose up --build
-# API on :8080, pgvector on :5432
+python mock_client/run_demo.py          # 28 labelled tickets through the real graph + HITL code
+pytest --cov --cov-fail-under=80        # 46 tests + offline regression gate, ~96% coverage
+ruff check .
 ```
 
-### 2. Configure
+The demo prints per-ticket `tier → gate status → final status`, retrieved articles and cost, using a
+scripted LLM and the hash-based retriever; `tests/test_mock_client.py` asserts every ticket reaches
+its expected outcome (17 `SENT`, 1 `BLOCKED`, 7 `ESCALATE`, 3 `BLOCKED_INJECTION`).
+
+**Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
+model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
+$0.17/1k tokens, not a provider bill.
+
+## Status — what is verified
+
+| Claim | Evidence | Status |
+|---|---|---|
+| 46 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-27 |
+| Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-27 |
+| Lint clean | `ruff check .` | Verified locally 2026-12-27 |
+| Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
+| Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (2026-12-27) |
+| pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
+| Guardrails enforced | Injection blocked before LLM; PII redacted before LLM/retrieval; cost logged | Verified by `tests/test_graph.py`, `tests/test_hitl_api.py` |
+| Two-step HITL API | `/resolve` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `/approve` → `SENT`/`BLOCKED`; unknown → 404 | Verified by `tests/test_hitl_api.py` |
+| RAGAS faithfulness | **0.756** measured (llama3.2, 30-case synthetic golden set, judge deepseek-v4-flash via OpenCode Go, 27 Aug 2026) | Below the **0.90** gate — the live gate currently **fails**; see [`evidence/README.md`](evidence/README.md) |
+| RAGAS live gate | `.github/workflows/ragas-gate.yml` (`workflow_dispatch` only; needs Ollama + `OPENCODE_API_KEY`) | Manual, not run in CI |
+
+## Quick start — full stack (Docker + Ollama + pgvector)
+
+Prerequisites: Docker, [Ollama](https://ollama.com) with `llama3.2` and `nomic-embed-text`, Python 3.12+.
 
 ```bash
-cp env.example .env
-# MODEL_PROVIDER=ollama  OLLAMA_MODEL=llama3.2  OPENCODE_API_KEY=  PGVECTOR_DSN=...
+ollama pull llama3.2 && ollama pull nomic-embed-text
+python generator.py                 # writes golden_set.json (30 cases) + corpus.txt (5 KB entries)
+docker compose up --build           # API on :8080, pgvector published on :5432
+docker compose exec api python -c "from rag.pipeline import ingest; print(ingest('corpus.txt'))"
 ```
 
-### 3. Run locally (no Docker)
+Run locally without Docker:
 
 ```bash
+cp env.example .env                 # adjust if needed; never commit real keys
 pip install -r requirements.txt
 python -m uvicorn api.app:app --reload --port 8080
 ```
 
-### 4. Exercise the agent
+Exercise the agent:
 
 ```bash
 curl -X POST localhost:8080/resolve -H "Content-Type: application/json" \
   -d '{"text": "How do I reset my password?"}'
-# → status: SENT | BLOCKED | ESCALATE, with context + draft
+# -> {"case_id":"...","status":"PENDING_APPROVAL","tier":"L1","confidence":...,"context":[...],"cost_usd":...,"draft":"..."}
+
+curl -X POST localhost:8080/approve -H "Content-Type: application/json" \
+  -d '{"case_id": "<case_id>", "approve": true}'
+# -> {"case_id":"...","status":"SENT","approved":true}
 ```
 
-### 5. Run the evals
-
-```bash
-python evals/evaluate.py       # RAGAS faithfulness + relevance on golden set
-python evals/test_prompt.py    # A/B: grounding prompt vs baseline
-```
-
----
+Load the richer mock-client knowledge base (16 articles) with `python mock_client/load_kb.py`.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MODEL_PROVIDER` | `ollama` | Generation backend |
+| `MODEL_PROVIDER` | `ollama` | `ollama` (local/private) or `openai_compatible` (cloud or self-hosted OpenAI-compatible endpoint) |
 | `OLLAMA_MODEL` | `llama3.2` | Local generation model |
-| `OPENCODE_API_KEY` | *(empty)* | Judge LLM key — **never commit a real key** |
-| `PGVECTOR_DSN` | `postgresql://ai:ai@localhost:5433/rag` | Vector store |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama endpoint (use `http://host.docker.internal:11434` from Docker) |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | empty | OpenAI-compatible provider settings when `MODEL_PROVIDER=openai_compatible` |
+| `OPENCODE_API_KEY` | empty | Judge LLM key for the manual live RAGAS workflow only — **never commit a real key** |
+| `PGVECTOR_DSN` | `postgresql://ai:ai@localhost:5432/rag` | Vector store |
 
-All secrets load from `.env` (git-ignored). `.env.example` ships empty.
+All secrets load from `.env` (git-ignored); `env.example` documents every variable with empty keys.
+`evals/evaluate.py` also reads `.env` via `python-dotenv`.
 
----
+## Evaluation — two gates, honestly split
+
+| Gate | Where | What it checks | Current result |
+|---|---|---|---|
+| **Offline regression gate** | `tests/test_offline_gate.py`, runs on every push | Gate logic and ground checks on the 30-case golden set — 5 unique queries over 5 documents, lexical hash embedder (no model download). **Not a retrieval-quality measure** | **Passing** — 30/30 synthetic cases |
+| **Live RAGAS gate** | `evals/evaluate.py`, manual `ragas-gate.yml` workflow | Faithfulness + answer relevance judged by a separate LLM over the golden set; exits non-zero below 0.90 | **Fails as measured** — faithfulness **0.756** (27 Aug 2026); see below |
+
+The offline gate is a regression guard for gate logic only; model and retrieval quality are measured
+by the live RAGAS evaluation, not by the 30/30 offline figure.
+
+Measured finding from the build log: with a separate judge LLM (deepseek-v4-flash via OpenCode Go),
+local `llama3.2` with the default prompt scored the best faithfulness (**0.756**) — higher than the
+cloud model under a strict prompt (0.644, 27 Aug 2026 matrix). The 0.90 gate is **not** currently met;
+it stays a manual workflow until retrieval/prompt work closes the gap.
+
+Dependencies: the core stack is in `requirements.txt`; the live evaluation extras (`ragas`, `datasets`,
+`python-dotenv`, `langchain-community`) are in `requirements-eval.txt`; the light test/lint stack is in
+`requirements-dev.txt`.
+
+## Repository layout
+
+```
+agent/            graph.py (LangGraph), hitl.py (two-step human decision)
+api/              app.py (FastAPI: /resolve, /approve, /health)
+rag/              pipeline.py (pgvector + embedder), offline.py (hash embedder + in-memory retriever)
+guardrails/       security.py (redact, block_injection, CostLog)
+evals/            evaluate.py (live RAGAS gate), prompt_ab.py (A/B prompt script)
+mock_client/      synthetic client pack + run_demo.py + load_kb.py
+tests/            offline unit tests + offline regression gate + mock-client demo tests
+config.py         environment settings and LLM factory
+generator.py      deterministic golden-set/corpus generator (30 cases, 5 KB entries)
+.github/workflows ci.yml (3 jobs), ragas-gate.yml (manual live gate)
+docs/             business case, PRD, success criteria, case study
+evidence/         what CI proves vs what is manual
+```
+
+## Limitations and roadmap
+
+- **RAGAS faithfulness 0.756 < 0.90**: closing the gap needs retrieval/prompt work; the gate is manual until then.
+- **HITL state and cost logs are in memory** (`MemorySaver`): approvals and cost history reset on restart. Production needs durable storage (Postgres/Redis) and authentication/SSO on the API.
+- **`SENT` is a status label**: no outbound message is dispatched; a helpdesk/email connector is deployment work.
+- **Confidence is a lexical overlap heuristic**, not a calibrated probability.
+- **No auth on the API** yet: keep it local-only until SSO/API keys are added.
+- **Model portability**: `MODEL_PROVIDER=openai_compatible` is covered by unit tests with fakes, not by a live run in this build.
 
 ## Portfolio context
 
 | Build | Repo | Focus |
 |---|---|---|
-| 01 | [`ai-engineer-track`](https://github.com/koatedevopskpai/ai-engineer-track) | Working vertical slice |
-| **02** | **this repo** | **Production hardening: guardrails, evals, HITL, Docker** |
-| 03 | [`ai-engineer-track-build-02`](https://github.com/koatedevopskpai/ai-engineer-track-build-02) | Agentic workflow (n8n) + cost/ROI |
-
----
-
-## What this demonstrates for an AI-engineering role
-- **Agent orchestration** — LangGraph state machines with checkpoints and conditional routing.
-- **RAG done properly** — pgvector retrieval, grounding prompts, and *measuring* faithfulness.
-- **Production mindset** — human-in-the-loop gating, PII redaction, injection blocking, cost logging.
-- **Evidence over opinion** — eval-driven model/prompt decisions, documented in the repo.
-- **Delivery discipline** — Dockerised, config-driven, secrets-safe.
-
----
+| Foundation | [`ai-engineer-track`](https://github.com/koatedevopskpai/ai-engineer-track) | Working vertical slice |
+| **Build 01** | **this repo** | **Agentic RAG support platform: guardrails, HITL, tests, CI, evals** |
+| Build 02 | [`ai-engineer-track-build-02`](https://github.com/koatedevopskpai/ai-engineer-track-build-02) | Agentic workflow (n8n) + cost/ROI |
 
 ## License
+
 MIT — free to use, learn from, and build on.
-
----
-
-*Built as part of a personal AI engineering portfolio. Questions or feedback welcome via issues.*
