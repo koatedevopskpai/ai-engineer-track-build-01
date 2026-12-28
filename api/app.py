@@ -1,13 +1,17 @@
 """FastAPI surface for the customer-service agent."""
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, HTTPException
+import time
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel
 
 from agent.graph import get_graph
 from agent.hitl import CaseNotFound, CaseNotPending, record_decision, run_with_approval
+from observability.metrics import observe_decision, observe_resolution, render_metrics
 
-app = FastAPI(title="AI Customer Service Agent", version="0.2.0")
+app = FastAPI(title="AI Customer Service Agent", version="0.3.0")
 
 
 class Ticket(BaseModel):
@@ -26,19 +30,30 @@ def get_agent_graph():
 
 @app.post("/resolve")
 def resolve(ticket: Ticket, graph=Depends(get_agent_graph)):
-    return run_with_approval(graph, ticket.text)
+    started = time.perf_counter()
+    result = run_with_approval(graph, ticket.text)
+    observe_resolution(result, time.perf_counter() - started)
+    return result
 
 
 @app.post("/approve")
 def approve(decision: Approval, graph=Depends(get_agent_graph)):
     try:
-        return record_decision(graph, decision.case_id, decision.approve)
+        result = record_decision(graph, decision.case_id, decision.approve)
     except CaseNotFound:
         raise HTTPException(status_code=404, detail="Unknown case_id")
     except CaseNotPending:
         raise HTTPException(status_code=409, detail="Case is not awaiting approval")
+    observe_decision(result["status"])
+    return result
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    """Prometheus text exposition (product metrics only; see observability/metrics.py)."""
+    return Response(content=render_metrics(), media_type=CONTENT_TYPE_LATEST)

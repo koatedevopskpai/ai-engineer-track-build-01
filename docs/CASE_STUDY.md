@@ -17,8 +17,8 @@ The delivery approach is the product: a repeatable way to translate a client's w
 | **3. Design the architecture** | Explicit boundaries: deterministic control, model where it helps | `agent/graph.py` — LangGraph state machine; guardrails and QA are deterministic |
 | **4. Build the control spine** | Safety and human accountability are infrastructure, not prompting | Injection blocking + PII redaction before any LLM call; confidence gate; two-step human approval (`ESCALATE` / `PENDING_APPROVAL` → `SENT` / `BLOCKED`); per-request cost log |
 | **5. Ground in client data** | Answers only from the client's own knowledge base; gaps escalate | `rag/pipeline.py` + `mock_client/kb/` (16 articles, deliberate gaps) |
-| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 52 passing offline tests, 96% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
-| **7. Hand over and wire** | Config-driven model choice, API contract, Docker deployment | `MODEL_PROVIDER=ollama` (private) or `openai_compatible` (cloud/self-hosted); FastAPI; Docker Compose; `env.example` |
+| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 56 passing offline tests, 96.7% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
+| **7. Hand over and wire** | Config-driven model choice, API contract, Docker deployment, operational metrics | `MODEL_PROVIDER=ollama` (private) or `openai_compatible` (cloud/self-hosted); FastAPI; Docker Compose; `env.example`; Prometheus `/metrics` + provisioned Grafana dashboard (`observability/`) |
 
 ## What the client gets — and where it sits in their workflow
 
@@ -84,12 +84,13 @@ What each example proves:
 
 | Measure | Result |
 |---|---|
-| Offline tests | **52 passed**, 1 skipped (pgvector integration; runs in CI) |
-| Coverage (agent, api, rag, guardrails, config) | **96.31%**, floor 80% |
+| Offline tests | **56 passed**, 1 skipped (pgvector integration; runs in CI) |
+| Coverage (agent, api, rag, guardrails, config, observability) | **96.74%**, floor 80% |
 | Lint (`ruff`) | clean |
 | CI jobs | **All 3 green on PR #1** — `test` (ruff + pytest + coverage), `integration` (real pgvector cosine query), `docker` build (run 52057046158) |
 | Mock client demo | 28/28 tickets reach expected outcomes — validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted |
 | Offline regression gate | 30/30 synthetic cases — 5 unique queries over 5 documents, lexical hash embedder. Validates the gate logic only; **not a retrieval-quality measure** |
+| Observability | API `/metrics` (6 Prometheus product metrics) + provisioned 11-panel Grafana dashboard, local free Docker demo (`observability/`, screenshot in README) — scripted LLM, simulated cost |
 
 Model quality is measured separately by the live RAGAS evaluation: faithfulness **0.756** against a **0.90** target — **not met**; the gate is manual and runs from `evals/evaluate.py`. Details and claim-to-evidence mapping: [`evidence/README.md`](../evidence/README.md).
 
@@ -115,4 +116,9 @@ python mock_client/run_demo.py     # offline end-to-end demo of the client workf
 python mock_client/trace_demo.py   # LangGraph topology + node-by-node trace
 pytest --cov --cov-fail-under=80   # tests + offline regression gate
 cat docs/LANGGRAPH_TRACE.md docs/BUSINESS_CASE.md docs/PRD.md docs/SUCCESS_CRITERIA.md
+
+# Observability demo (Grafana + Prometheus, local Docker, free)
+python -m uvicorn observability.demo_server:app --port 8080
+docker compose -f observability/compose.yaml up -d
+python observability/demo_traffic.py --repeats 8 --interval-seconds 4
 ```

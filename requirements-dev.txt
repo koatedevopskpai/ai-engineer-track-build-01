@@ -4,6 +4,8 @@ httpx
 pydantic
 langgraph
 langchain-core
+prometheus-client
+uvicorn
 pytest
 pytest-cov
 ruff
