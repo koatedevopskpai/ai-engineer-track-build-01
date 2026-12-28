@@ -17,7 +17,7 @@ The delivery approach is the product: a repeatable way to translate a client's w
 | **3. Design the architecture** | Explicit boundaries: deterministic control, model where it helps | `agent/graph.py` — LangGraph state machine; guardrails and QA are deterministic |
 | **4. Build the control spine** | Safety and human accountability are infrastructure, not prompting | Injection blocking + PII redaction before any LLM call; confidence gate; two-step human approval (`ESCALATE` / `PENDING_APPROVAL` → `SENT` / `BLOCKED`); per-request cost log |
 | **5. Ground in client data** | Answers only from the client's own knowledge base; gaps escalate | `rag/pipeline.py` + `mock_client/kb/` (16 articles, deliberate gaps) |
-| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 46 passing offline tests, 96% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
+| **6. Prove it** | Tests, offline regression gate in CI, honest measured metrics | 52 passing offline tests, 96% coverage, 3 CI jobs, offline regression gate (gate logic only) — and a disclosed RAGAS faithfulness of 0.756 against a 0.90 target not yet met |
 | **7. Hand over and wire** | Config-driven model choice, API contract, Docker deployment | `MODEL_PROVIDER=ollama` (private) or `openai_compatible` (cloud/self-hosted); FastAPI; Docker Compose; `env.example` |
 
 ## What the client gets — and where it sits in their workflow
@@ -84,7 +84,7 @@ What each example proves:
 
 | Measure | Result |
 |---|---|
-| Offline tests | **46 passed**, 1 skipped (pgvector integration; runs in CI) |
+| Offline tests | **52 passed**, 1 skipped (pgvector integration; runs in CI) |
 | Coverage (agent, api, rag, guardrails, config) | **96.31%**, floor 80% |
 | Lint (`ruff`) | clean |
 | CI jobs | **All 3 green on PR #1** — `test` (ruff + pytest + coverage), `integration` (real pgvector cosine query), `docker` build (run 52057046158) |
@@ -112,6 +112,7 @@ Model quality is measured separately by the live RAGAS evaluation: faithfulness 
 
 ```bash
 python mock_client/run_demo.py     # offline end-to-end demo of the client workflow
+python mock_client/trace_demo.py   # LangGraph topology + node-by-node trace
 pytest --cov --cov-fail-under=80   # tests + offline regression gate
-cat docs/BUSINESS_CASE.md docs/PRD.md docs/SUCCESS_CRITERIA.md
+cat docs/LANGGRAPH_TRACE.md docs/BUSINESS_CASE.md docs/PRD.md docs/SUCCESS_CRITERIA.md
 ```
