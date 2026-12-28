@@ -16,6 +16,7 @@ without real customer data, a helpdesk connection or an LLM provider.
 | `kb/kb_gaps.md` | Topics deliberately **not** covered, so the assistant must escalate |
 | `tickets/tickets.jsonl` | 28 labelled sample tickets with expected tier, path, decision and source articles |
 | `run_demo.py` | Offline end-to-end demo using the real graph and HITL code with a scripted LLM and hash-based retriever |
+| `trace_demo.py` | Prints the LangGraph topology and node-by-node state trace for representative tickets |
 | `load_kb.py` | Ingests the knowledge base into pgvector for the live Ollama/Postgres stack |
 
 ## Ticket mix (28)
@@ -53,6 +54,21 @@ All expected outcomes met.
 **Demo caveat:** the demo validates control flow (guard, routing, approval, cost recording), not
 model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
 $0.17/1k tokens, not a provider bill.
+
+## Show the LangGraph trace
+
+```bash
+python mock_client/trace_demo.py                              # topology + 4 representative tickets
+python mock_client/trace_demo.py --ticket TKT-1001           # a specific ticket (repeatable)
+python mock_client/trace_demo.py --ticket TKT-1001 --decision reject   # override the human decision
+python mock_client/trace_demo.py --write-doc docs/LANGGRAPH_TRACE.md   # regenerate the sample
+```
+
+For each ticket it streams the graph's per-node state updates (`guard → triage → resolve → qa →
+route branch`), shows the checkpointed `thread_id`, then calls the real `record_decision` for
+`PENDING_APPROVAL` cases and shows the second-decision conflict. A committed sample is at
+[`../docs/LANGGRAPH_TRACE.md`](../docs/LANGGRAPH_TRACE.md). Same caveat as the demo: scripted LLM,
+simulated cost, control-flow validation only.
 
 ## Live stack with the same data
 

@@ -18,6 +18,7 @@ with guardrails that run before the model, a two-step human approval API, cost l
 | [`docs/PRD.md`](docs/PRD.md) | Product requirements with acceptance criteria |
 | [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measured success criteria and current status |
 | [`mock_client/README.md`](mock_client/README.md) | Synthetic client environment: 16 KB articles, 28 labelled tickets, offline demo |
+| [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) | Offline LangGraph topology and node-by-node trace for four representative tickets |
 | [`evidence/README.md`](evidence/README.md) | What CI proves, what is measured, what remains manual |
 
 ## What it does
@@ -69,7 +70,8 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
 
 ```bash
 python mock_client/run_demo.py          # 28 labelled tickets through the real graph + HITL code
-pytest --cov --cov-fail-under=80        # 46 tests + offline regression gate, ~96% coverage
+python mock_client/trace_demo.py        # LangGraph topology + node-by-node trace (offline)
+pytest --cov --cov-fail-under=80        # 52 tests + offline regression gate, ~96% coverage
 ruff check .
 ```
 
@@ -85,9 +87,9 @@ $0.17/1k tokens, not a provider bill.
 
 | Claim | Evidence | Status |
 |---|---|---|
-| 46 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-27 |
-| Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-27 |
-| Lint clean | `ruff check .` | Verified locally 2026-12-27 |
+| 52 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-28 |
+| Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-28 |
+| Lint clean | `ruff check .` | Verified locally 2026-12-28 |
 | Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
 | Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (2026-12-27) |
 | pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
@@ -170,12 +172,12 @@ api/              app.py (FastAPI: /resolve, /approve, /health)
 rag/              pipeline.py (pgvector + embedder), offline.py (hash embedder + in-memory retriever)
 guardrails/       security.py (redact, block_injection, CostLog)
 evals/            evaluate.py (live RAGAS gate), prompt_ab.py (A/B prompt script)
-mock_client/      synthetic client pack + run_demo.py + load_kb.py
+mock_client/      synthetic client pack + run_demo.py + trace_demo.py + load_kb.py
 tests/            offline unit tests + offline regression gate + mock-client demo tests
 config.py         environment settings and LLM factory
 generator.py      deterministic golden-set/corpus generator (30 cases, 5 KB entries)
 .github/workflows ci.yml (3 jobs), ragas-gate.yml (manual live gate)
-docs/             business case, PRD, success criteria, case study
+docs/             case study, business case, PRD, success criteria, LangGraph trace
 evidence/         what CI proves vs what is manual
 ```
 
