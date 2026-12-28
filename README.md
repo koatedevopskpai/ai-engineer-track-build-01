@@ -21,6 +21,7 @@ with guardrails that run before the model, a two-step human approval API, cost l
 | [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) | Offline LangGraph topology and node-by-node trace for four representative tickets |
 | [`observability/README.md`](observability/README.md) | Prometheus `/metrics` + provisioned Grafana dashboard, runnable locally with Docker for free |
 | [`evidence/README.md`](evidence/README.md) | What CI proves, what is measured, what remains manual |
+| [`SECURITY.md`](SECURITY.md) | OWASP LLM Top 10 mapping, secure-by-design controls, residual risks |
 
 ## What it does
 
