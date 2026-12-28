@@ -19,6 +19,7 @@ with guardrails that run before the model, a two-step human approval API, cost l
 | [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measured success criteria and current status |
 | [`mock_client/README.md`](mock_client/README.md) | Synthetic client environment: 16 KB articles, 28 labelled tickets, offline demo |
 | [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) | Offline LangGraph topology and node-by-node trace for four representative tickets |
+| [`observability/README.md`](observability/README.md) | Prometheus `/metrics` + provisioned Grafana dashboard, runnable locally with Docker for free |
 | [`evidence/README.md`](evidence/README.md) | What CI proves, what is measured, what remains manual |
 
 ## What it does
@@ -71,7 +72,7 @@ Cost is recorded per LLM call and returned per request (`cost_usd`).
 ```bash
 python mock_client/run_demo.py          # 28 labelled tickets through the real graph + HITL code
 python mock_client/trace_demo.py        # LangGraph topology + node-by-node trace (offline)
-pytest --cov --cov-fail-under=80        # 52 tests + offline regression gate, ~96% coverage
+pytest --cov --cov-fail-under=80        # 56 tests + offline regression gate, ~97% coverage
 ruff check .
 ```
 
@@ -83,13 +84,41 @@ its expected outcome (17 `SENT`, 1 `BLOCKED`, 7 `ESCALATE`, 3 `BLOCKED_INJECTION
 model behaviour; the LLM is scripted. The `$0.7033` figure is a simulated cost at an example rate of
 $0.17/1k tokens, not a provider bill.
 
+## Observability — Prometheus + Grafana (local, free)
+
+The API exposes Prometheus metrics at `/metrics`; a one-command local Docker stack provisions
+Prometheus and a Grafana dashboard — no Ollama, Postgres or paid service needed.
+
+![Grafana dashboard](docs/images/grafana-dashboard.png)
+
+```bash
+python -m uvicorn observability.demo_server:app --port 8080          # offline demo API (scripted LLM)
+docker compose -f observability/compose.yaml up -d                    # Prometheus :9090 + Grafana :3001
+python observability/demo_traffic.py --repeats 8 --interval-seconds 4 # drive the 28 mock-client tickets
+# open http://localhost:3001 → "Agentic RAG Support Platform — Operations"
+```
+
+**Metrics:** `support_tickets_total{status}` · `support_ticket_tiers_total{tier}` ·
+`support_approval_decisions_total{decision}` · `support_guardrail_blocks_total{reason}` ·
+`support_llm_cost_usd_total` · `support_ticket_processing_seconds` (histogram).
+
+**Dashboard (11 panels):** tickets processed · pending approvals · escalated · guardrail blocks ·
+human approvals (SENT) · simulated LLM cost · tickets by gate status · tickets by triage tier ·
+human decisions · ticket outcomes over time · p95 processing time.
+
+**Caveats:** local demo only (Grafana anonymous viewer enabled; default admin credentials); the LLM
+is scripted and cost is simulated at the example rate. This is operational metrics, not LLM-trace
+telemetry — see [`docs/LANGGRAPH_TRACE.md`](docs/LANGGRAPH_TRACE.md) for the graph-level trace and
+[`observability/README.md`](observability/README.md) for the full walkthrough.
+
 ## Status — what is verified
 
 | Claim | Evidence | Status |
 |---|---|---|
-| 52 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-28 |
-| Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-28 |
+| 56 offline tests pass | `pytest -q` (Python 3.12) | Verified locally 2026-12-28 |
+| Coverage ≥ 80% | 96.74% on `agent`, `api`, `rag`, `guardrails`, `config`, `observability` | Verified locally 2026-12-28 |
 | Lint clean | `ruff check .` | Verified locally 2026-12-28 |
+| Metrics + Grafana dashboard | `/metrics` Prometheus exposition; 11-panel dashboard provisioned from `observability/`; demo verified locally with Docker (Prometheus target `up`, Grafana dashboard loaded, screenshot above) | Verified locally 2026-12-28 (scripted LLM, simulated cost) |
 | Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
 | Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (2026-12-27) |
 | pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
@@ -172,6 +201,7 @@ api/              app.py (FastAPI: /resolve, /approve, /health)
 rag/              pipeline.py (pgvector + embedder), offline.py (hash embedder + in-memory retriever)
 guardrails/       security.py (redact, block_injection, CostLog)
 evals/            evaluate.py (live RAGAS gate), prompt_ab.py (A/B prompt script)
+observability/    Prometheus metrics, Grafana dashboard + provisioning, offline demo API/traffic
 mock_client/      synthetic client pack + run_demo.py + trace_demo.py + load_kb.py
 tests/            offline unit tests + offline regression gate + mock-client demo tests
 config.py         environment settings and LLM factory

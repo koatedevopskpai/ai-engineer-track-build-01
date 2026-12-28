@@ -46,6 +46,7 @@ A reference build of an agentic RAG support assistant: `guard → triage → ret
 | FR-11 | CI pipeline | `test` (ruff + pytest + coverage ≥ 80%), `integration` (pgvector service, real `CREATE EXTENSION` + cosine query), `docker` (build only); manual `ragas-gate.yml` for the live 0.90 gate | `.github/workflows/ci.yml`, `ragas-gate.yml` |
 | FR-12 | Mock client environment | 16 KB articles, 28 labelled tickets, triage rubric, knowledge-base gaps; offline demo reaches expected outcomes for every ticket | `mock_client/`, `tests/test_mock_client.py` |
 | FR-13 | Accurate docs and packaging | Requirements split (`requirements.txt`, `requirements-dev.txt`, `requirements-eval.txt`); compose publishes Postgres 5432 with consistent DSN and Ollama host wiring; README status table; `evals/prompt_ab.py` renamed so pytest does not collect it | repo root, `docs/`, `evidence/` |
+| FR-14 | Operational observability | `GET /metrics` exposes 6 Prometheus product metrics via a dedicated registry; `/resolve` and `/approve` update them; Grafana dashboard + Prometheus scrape config provisioned in `observability/`; local offline demo verified | `observability/`, `api/app.py`, `tests/test_metrics_api.py` |
 
 ## 5. Non-functional requirements
 

@@ -6,12 +6,13 @@ Last updated: 2026-12-28 (branch `feat/tests-and-ci`, PR #1)
 
 | Check | Command | Result |
 |---|---|---|
-| Unit + offline gate + mock-client + trace tests | `pytest -q` | **52 passed, 1 skipped** (skipped = pgvector integration test, no DB locally) |
-| Coverage floor 80% | `pytest --cov --cov-fail-under=80` | **96.31%** on `agent`, `api`, `rag`, `guardrails`, `config` |
+| Unit + offline gate + mock-client + trace + metrics tests | `pytest -q` | **56 passed, 1 skipped** (skipped = pgvector integration test, no DB locally) |
+| Coverage floor 80% | `pytest --cov --cov-fail-under=80` | **96.74%** on `agent`, `api`, `rag`, `guardrails`, `config`, `observability` |
 | Lint | `ruff check .` | **All checks passed** |
 | Offline regression gate | `tests/test_offline_gate.py` | 30/30 synthetic cases — **5 unique queries over 5 documents, lexical hash embedder**. An offline regression gate that validates the gate logic; **not a retrieval-quality measure** |
 | Mock client demo | `python mock_client/run_demo.py` | **28 tickets: SENT 17, BLOCKED 1, ESCALATE 7, BLOCKED_INJECTION 3** — all expected outcomes met. The demo validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted. `$0.7033` is a simulated cost at an example rate of $0.17/1k tokens |
 | LangGraph trace demo | `python mock_client/trace_demo.py` | Topology from `draw_mermaid()` plus node-by-node steps for four tickets: TKT-1001 `SENT`, TKT-2006 `BLOCKED`, TKT-3002 `ESCALATE`, TKT-4001 `BLOCKED_INJECTION`; sample committed at `docs/LANGGRAPH_TRACE.md`. Scripted LLM — validates control flow only |
+| Metrics + Grafana demo | `pytest tests/test_metrics_api.py`; `observability/` | `/metrics` exposes 6 Prometheus product metrics (100% coverage of `observability/metrics.py`); Grafana dashboard with 11 panels provisioned; verified locally with Docker 2026-12-28 (Prometheus target `up`, dashboard loaded, screenshot `docs/images/grafana-dashboard.png`). Scripted LLM, simulated cost — control flow and instrumentation only |
 
 Model and retrieval quality are measured separately by the live RAGAS evaluation (below), not by the offline regression gate.
 

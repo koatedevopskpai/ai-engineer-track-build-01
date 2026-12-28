@@ -7,4 +7,5 @@ psycopg2-binary
 pgvector
 sentence-transformers
 pydantic
+prometheus-client
 # Live evaluation extras (ragas, datasets, python-dotenv, langchain-community): see requirements-eval.txt

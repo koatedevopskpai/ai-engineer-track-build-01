@@ -1,0 +1,33 @@
+# Local observability demo: Prometheus scrapes the API's /metrics, Grafana provisions the dashboard.
+#   docker compose -f observability/compose.yaml up -d
+#   open http://localhost:3001  (anonymous viewer enabled for local demo only)
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports: [ "9090:9090" ]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # Local demo only: anonymous read-only viewer so the dashboard opens without login.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: light
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: [ "3001:3000" ]
+    depends_on: [ prometheus ]
+
+volumes:
+  prometheus_data:
+  grafana_data:

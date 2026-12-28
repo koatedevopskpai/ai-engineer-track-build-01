@@ -12,6 +12,7 @@ dependencies = [
     "pgvector",
     "sentence-transformers",
     "pydantic",
+    "prometheus-client",
 ]
 
 [tool.pytest.ini_options]
@@ -22,7 +23,8 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["agent", "api", "rag", "guardrails", "config"]
+source = ["agent", "api", "rag", "guardrails", "config", "observability"]
+omit = ["observability/demo_server.py", "observability/demo_traffic.py"]
 
 [tool.coverage.report]
 show_missing = true
