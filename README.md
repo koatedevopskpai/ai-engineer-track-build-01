@@ -89,7 +89,7 @@ $0.17/1k tokens, not a provider bill.
 | Coverage ≥ 80% | 96.31% on `agent`, `api`, `rag`, `guardrails`, `config` | Verified locally 2026-12-27 |
 | Lint clean | `ruff check .` | Verified locally 2026-12-27 |
 | Offline regression gate | `tests/test_offline_gate.py`: 30/30 synthetic cases (5 unique queries over 5 documents, lexical hash embedder) — validates gate logic only; **not a retrieval-quality measure** | Verified locally 2026-12-27 |
-| Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | Added on `feat/tests-and-ci`; pending first run on push |
+| Three CI jobs (test, pgvector integration, docker build) | `.github/workflows/ci.yml` | **All 3 green on PR #1** — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (2026-12-27) |
 | pgvector integration query | `tests/test_pipeline.py::test_pgvector_cosine_query_integration` (real `CREATE EXTENSION` + cosine) | Runs in CI `integration` job; skipped locally without DB |
 | Guardrails enforced | Injection blocked before LLM; PII redacted before LLM/retrieval; cost logged | Verified by `tests/test_graph.py`, `tests/test_hitl_api.py` |
 | Two-step HITL API | `/resolve` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `/approve` → `SENT`/`BLOCKED`; unknown → 404 | Verified by `tests/test_hitl_api.py` |

@@ -1,6 +1,6 @@
 # Success Criteria — Agentic RAG Support Platform
 
-Status as of 2026-12-27 on branch `feat/tests-and-ci` (before first push / CI run).
+Status as of 2026-12-28 on branch `feat/tests-and-ci` (PR #1 open; CI green on commit `021f9bc`, run 52057046158).
 
 ## A. Delivery and evidence criteria (this release)
 
@@ -9,10 +9,10 @@ Status as of 2026-12-27 on branch `feat/tests-and-ci` (before first push / CI ru
 | 1 | Every README claim resolves to code, a test or a dated measured number | 8 gaps | 0 | README + `evidence/README.md` claim map | Met |
 | 2 | Automated tests | 0 | ≥ 30 passing | `pytest -q` → 46 passed, 1 skipped | Met |
 | 3 | Coverage floor | not measured | ≥ 80% | `--cov-fail-under=80` → 96.31% | Met |
-| 4 | Tests run offline (no network, Ollama, Postgres) | not importable without them | 100% of unit suite | `test` CI job has no services | Met locally; pending first CI run |
+| 4 | Tests run offline (no network, Ollama, Postgres) | not importable without them | 100% of unit suite | `test` CI job has no services | Met — `test` job passed on PR #1 (run 52057046158) |
 | 5 | Offline regression gate | none | Gate passes on every push — an offline regression check only (30 synthetic cases: 5 unique queries over 5 documents, lexical hash embedder); **not a retrieval-quality measure** | `tests/test_offline_gate.py` → 30/30 synthetic cases | Met |
-| 6 | CI jobs | 0 workflows | 3 green: `test`, `integration` (pgvector), `docker` | `.github/workflows/ci.yml` | Workflow committed; pending push/PR |
-| 7 | CI catches regressions | n/a | Breaking a guardrail or the 0.70 threshold turns CI red | Throwaway commit on PR | Pending push/PR |
+| 6 | CI jobs | 0 workflows | 3 green: `test`, `integration` (pgvector), `docker` | `.github/workflows/ci.yml` | Met — all 3 jobs green on PR #1 (run 52057046158) |
+| 7 | CI catches regressions | n/a | Breaking a guardrail or the 0.70 threshold turns CI red | Throwaway commit on PR | Not yet performed |
 | 8 | Guardrails enforced | dead code | Injection blocked before LLM; PII redacted; cost logged and returned | `tests/test_guardrails.py`, `test_graph.py`, `test_hitl_api.py` | Met |
 | 9 | Non-blocking two-step HITL | `/resolve` blocked on stdin | `/resolve` → `ESCALATE` or `PENDING_APPROVAL` + `case_id`; `/approve` → `SENT`/`BLOCKED`; unknown → 404 | `tests/test_hitl_api.py` | Met |
 | 10 | Honest documentation | "production-hardened"; gate misattributed; numbering wrong | "reference build"; faithfulness 0.756 and failing 0.90 gate stated; numbering/env wording fixed | README, `evidence/README.md` | Met |

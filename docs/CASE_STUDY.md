@@ -87,7 +87,7 @@ What each example proves:
 | Offline tests | **46 passed**, 1 skipped (pgvector integration; runs in CI) |
 | Coverage (agent, api, rag, guardrails, config) | **96.31%**, floor 80% |
 | Lint (`ruff`) | clean |
-| CI jobs | `test` (ruff + pytest + coverage), `integration` (real pgvector cosine query), `docker` build |
+| CI jobs | **All 3 green on PR #1** — `test` (ruff + pytest + coverage), `integration` (real pgvector cosine query), `docker` build (run 52057046158) |
 | Mock client demo | 28/28 tickets reach expected outcomes — validates control flow (guard, routing, approval, cost recording), not model behaviour; the LLM is scripted |
 | Offline regression gate | 30/30 synthetic cases — 5 unique queries over 5 documents, lexical hash embedder. Validates the gate logic only; **not a retrieval-quality measure** |
 

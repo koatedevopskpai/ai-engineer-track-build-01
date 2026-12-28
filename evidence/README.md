@@ -1,6 +1,6 @@
 # Evidence — what is verified and what is manual
 
-Last updated: 2026-12-27 (branch `feat/tests-and-ci`)
+Last updated: 2026-12-28 (branch `feat/tests-and-ci`, PR #1)
 
 ## Verified locally (Python 3.12.15, Windows, offline — no Ollama, no Postgres, no network)
 
@@ -22,7 +22,7 @@ Model and retrieval quality are measured separately by the live RAGAS evaluation
 | `integration` | `.github/workflows/ci.yml` | Real `pgvector/pgvector:pg16`: `CREATE EXTENSION vector`, vector insert and cosine (`<=>`) query |
 | `docker` | `.github/workflows/ci.yml` | `docker build` succeeds (smoke only, no push) |
 
-Status: workflows are committed on `feat/tests-and-ci`; the green runs appear on the PR after push.
+Status: **all three jobs passed on PR #1** for commit `021f9bc` — run [52057046158](https://github.com/koatedevopskpai/ai-engineer-track-build-01/actions/runs/52057046158) (push run 52057029325 also green), 2026-12-27. Docs-only follow-up commits re-run the same workflow without changing the code.
 
 ## What is manual / not run in this build
 
